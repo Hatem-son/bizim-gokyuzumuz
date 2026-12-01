@@ -449,6 +449,67 @@ export async function saveDiaryEntry(
   };
 }
 
+export interface PersonalBottle {
+  key: string;
+  owner: Who;
+  index: number;
+  style: BottleStyle;
+  entries: DiaryEntryMeta[];
+  full: boolean;
+}
+
+export function partitionPersonalBottles(
+  allDesc: DiaryEntryMeta[],
+  myFallbackStyle: BottleStyle,
+): { floating: [PersonalBottle, PersonalBottle]; planted: PersonalBottle[] } {
+  const meDb = toDbWho(state.me);
+  const planted: PersonalBottle[] = [];
+
+  const buildForOwner = (owner: Who): PersonalBottle => {
+    const asc = allDesc.filter((e) => e.from === owner).reverse();
+    const fallback: BottleStyle =
+      owner === meDb ? myFallbackStyle : owner === 'beto' ? 'crystal' : 'emerald';
+
+    const chunks: DiaryEntryMeta[][] = [];
+    for (let i = 0; i < asc.length; i += BOTTLE_PER_PERSON) {
+      chunks.push(asc.slice(i, i + BOTTLE_PER_PERSON));
+    }
+
+    let active: PersonalBottle | null = null;
+    chunks.forEach((chunk, idx) => {
+      const desc = chunk.slice().reverse();
+      const style = desc[0]?.bottleStyle ?? fallback;
+      const b: PersonalBottle = {
+        key: `${owner}-${idx + 1}`,
+        owner,
+        index: idx + 1,
+        style,
+        entries: desc,
+        full: desc.length >= BOTTLE_PER_PERSON,
+      };
+      if (b.full) planted.push(b);
+      else active = b;
+    });
+
+    if (!active) {
+      const nextIdx = chunks.length + 1;
+      active = {
+        key: `${owner}-${nextIdx}`,
+        owner,
+        index: nextIdx,
+        style: fallback,
+        entries: [],
+        full: false,
+      };
+    }
+    return active;
+  };
+
+  const hamActive = buildForOwner('hamham');
+  const betoActive = buildForOwner('beto');
+  return { floating: [hamActive, betoActive], planted };
+}
+
 export async function deleteMyDiaryEntry(id: string): Promise<void> {
   decryptedCache.delete(id);
   const local = readLocalRecords();

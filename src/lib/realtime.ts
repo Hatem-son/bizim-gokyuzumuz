@@ -11,12 +11,13 @@ import { hasActiveKey, sealJSON, openJSON } from './crypto';
 
 export const COUPLE_ID = 'bg-hamham-beto-9ocak2027-7f4e9c2a';
 
-export type LiveActivity = 'writing' | 'sending' | 'drawing' | 'photo' | 'voice' | 'idle' | 'heart';
+export type LiveActivity = 'writing' | 'sending' | 'drawing' | 'photo' | 'voice' | 'idle' | 'heart' | 'star_like';
 
 export interface PairRealtimeHandlers {
   onPartnerOnline: (online: boolean) => void;
-  onPartnerActivity: (activity: Exclude<LiveActivity, 'heart'>, explicit?: boolean) => void;
+  onPartnerActivity: (activity: Exclude<LiveActivity, 'heart' | 'star_like'>, explicit?: boolean) => void;
   onPartnerHeart: () => void;
+  onPartnerStarLike?: (starId: string, kind: string) => void;
 }
 
 type WireEnvelope = {
@@ -66,8 +67,8 @@ export class PairRealtime {
   private partner: DbWho = 'beto';
   private active = false;
   private subscribed = false;
-  private myAct: Exclude<LiveActivity, 'heart'> = 'idle';
-  private lastActSent: Exclude<LiveActivity, 'heart'> = 'idle';
+  private myAct: Exclude<LiveActivity, 'heart' | 'star_like'> = 'idle';
+  private lastActSent: Exclude<LiveActivity, 'heart' | 'star_like'> = 'idle';
   private lastActSentAt = 0;
   private heartbeatId = 0;
   private presPingId = 0;
@@ -86,7 +87,7 @@ export class PairRealtime {
   live = false;
   isOnline = false;
   onPresence?: (online: boolean) => void;
-  onActivity?: (act: Exclude<LiveActivity, 'heart'> | null) => void;
+  onActivity?: (act: Exclude<LiveActivity, 'heart' | 'star_like'> | null) => void;
   onDraw?: (pkt: DrawLivePacket) => void;
   onDrawRequest?: () => void;
   onCollabFin?: (strokes: Stroke[], sid?: string, collab?: boolean) => void;
@@ -337,6 +338,10 @@ export class PairRealtime {
         this.handlers.onPartnerHeart();
         return;
       }
+      if (act === 'star_like') {
+        this.handlers.onPartnerStarLike?.(String(data.starId ?? ''), String(data.kind ?? 'text'));
+        return;
+      }
       clearTimeout(this.partnerWatchdogId);
       if (!act || act === 'idle') {
         this.handlers.onPartnerActivity('idle', true);
@@ -413,8 +418,8 @@ export class PairRealtime {
   }
 
   /** HOTFIX 19 & 22: en çok 2.5 sn'de bir mesaj yollar; null/'idle' anında gider (arka planda sonsuz döngü kurmaz). */
-  activity(act: Exclude<LiveActivity, 'heart'> | null) {
-    const norm: Exclude<LiveActivity, 'heart'> = !act ? 'idle' : act;
+  activity(act: Exclude<LiveActivity, 'heart' | 'star_like'> | null) {
+    const norm: Exclude<LiveActivity, 'heart' | 'star_like'> = !act ? 'idle' : act;
     const now = performance.now();
     if (norm !== 'idle' && norm === this.lastActSent && now - this.lastActSentAt < 2500) {
       return;
@@ -427,12 +432,16 @@ export class PairRealtime {
     void this.sendRaw('act', { t: 'act', a: norm === 'idle' ? null : norm, pres: true });
   }
 
-  setMyActivity(act: Exclude<LiveActivity, 'heart'>) {
+  setMyActivity(act: Exclude<LiveActivity, 'heart' | 'star_like'>) {
     this.activity(act);
   }
 
   sendHeart() {
     void this.sendRaw('act', { t: 'act', a: 'heart', pres: true });
+  }
+
+  sendStarLike(starId: string, kind: string) {
+    void this.sendRaw('act', { t: 'act', a: 'star_like', starId, kind, pres: true });
   }
 
   /** HOTFIX 19, 22 & 24: sıralı çizim kuyruğu (bekleyen dpts paketlerini kuyruk sonunda tek pakette birleştirir, ~10 msg/sn limitini aşmaz). */

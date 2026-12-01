@@ -6,7 +6,6 @@ import { raspberry } from './art';
 import { lilyBloom } from './lily';
 import { state, PEOPLE, toDbWho } from './state';
 import { core } from './core';
-import { hash } from '../gokyuzu/util';
 import { toBase64, fromBase64 } from '../lib/crypto';
 import { VoiceRecorder, detectAudioMime, type RecordedVoice } from '../lib/media';
 import {
@@ -16,12 +15,12 @@ import {
   deleteMyDiaryEntry,
   getSavedAtelierStyle,
   saveAtelierStyle,
-  BOTTLE_PER_PERSON,
-  BOTTLE_TOTAL,
+  partitionPersonalBottles,
   MOOD_CATEGORIES,
   MEMORY_MOODS,
   MOOD_BY_ID,
   type DiaryEntryMeta,
+  type PersonalBottle,
   type BottleStyle,
   type PaperStyle,
   type MoodTone,
@@ -46,60 +45,6 @@ const BOTTLE_SHORT_NAMES: Record<BottleStyle, string> = {
   crystal: 'Şeffaf Kristal',
   shell: 'Deniz Kabuklu',
 };
-
-type SeaBottle = {
-  key: string;
-  style: BottleStyle;
-  subIndex: number;
-  entries: DiaryEntryMeta[];
-  mineCount: number;
-  partnerCount: number;
-};
-
-const STYLE_ORDER: BottleStyle[] = ['emerald', 'crystal', 'shell'];
-
-function partitionIntoSeaBottles(allDesc: DiaryEntryMeta[], emptyFallback: BottleStyle): SeaBottle[] {
-  if (!allDesc.length) {
-    return [{ key: `${emptyFallback}-1`, style: emptyFallback, subIndex: 1, entries: [], mineCount: 0, partnerCount: 0 }];
-  }
-
-  const asc = [...allDesc].reverse();
-  const counts: Record<BottleStyle, Record<'hamham' | 'beto', number>> = {
-    emerald: { hamham: 0, beto: 0 },
-    crystal: { hamham: 0, beto: 0 },
-    shell: { hamham: 0, beto: 0 },
-  };
-  const buckets = new Map<string, { style: BottleStyle; subIndex: number; list: DiaryEntryMeta[] }>();
-  const firstSeenOrder: string[] = [];
-
-  for (const e of asc) {
-    const st: BottleStyle = STYLE_ORDER.includes(e.bottleStyle) ? e.bottleStyle : 'emerald';
-    const subIdx = Math.floor(counts[st][e.from] / BOTTLE_PER_PERSON) + 1;
-    counts[st][e.from]++;
-    const key = `${st}-${subIdx}`;
-    let b = buckets.get(key);
-    if (!b) {
-      b = { style: st, subIndex: subIdx, list: [] };
-      buckets.set(key, b);
-      firstSeenOrder.push(key);
-    }
-    b.list.push(e);
-  }
-
-  return firstSeenOrder.map((key) => {
-    const b = buckets.get(key)!;
-    const descList = b.list.slice().reverse();
-    const mineCount = descList.filter((x) => x.mine).length;
-    return {
-      key,
-      style: b.style,
-      subIndex: b.subIndex,
-      entries: descList,
-      mineCount,
-      partnerCount: descList.length - mineCount,
-    };
-  });
-}
 
 function todayIso(): string {
   const d = new Date();
@@ -385,9 +330,7 @@ export function openDiaryJar(): void {
   const isBeto = state.me === 'beto';
   const pa = PEOPLE[state.partner];
   let tab: 'mine' | 'partner' = 'mine';
-  let selectedBottleKey: 'all' | string = 'all';
-  let seaPageIdx = 0;
-  let castingBottleKey: string | null = null;
+  let castingOwner: 'hamham' | 'beto' | null = null;
   let pref = getSavedAtelierStyle();
 
   const el = h(`<div class="screen page jar-page">
@@ -395,7 +338,6 @@ export function openDiaryJar(): void {
       <button type="button" class="icon-btn" data-back aria-label="Geri">${I.back()}</button>
       <div class="title" style="font-size:34px;display:flex;align-items:center;gap:8px">Anı Şişemiz ${lilyBloom(26, 12)}</div>
       <span class="grow"></span>
-      <div class="bottle-dots hide" data-switcher></div>
     </div>
 
     <div class="bottle-ocean" data-ocean>
@@ -404,6 +346,7 @@ export function openDiaryJar(): void {
       <canvas class="ocean-cv back" data-cv-back></canvas>
       <div class="bottles-stage" data-bottles-stage></div>
       <canvas class="ocean-cv front" data-cv-front></canvas>
+      <div class="ocean-sand-strip hide" data-sand-strip></div>
       <div class="sea-splash-layer" data-sparks></div>
     </div>
 
@@ -413,7 +356,6 @@ export function openDiaryJar(): void {
       </button>
     </div>
 
-    <div class="bottle-filter-row hide" data-btl-filter></div>
     <div data-seg-wrap style="margin-bottom:12px"></div>
     <div class="jar-entries" data-entries></div>
   </div>`);
@@ -423,13 +365,13 @@ export function openDiaryJar(): void {
   const cvBack = $<HTMLCanvasElement>('[data-cv-back]', el);
   const cvFront = $<HTMLCanvasElement>('[data-cv-front]', el);
   const stageActorsEl = $('[data-bottles-stage]', el);
+  const sandStripEl = $('[data-sand-strip]', el);
   const sparksEl = $('[data-sparks]', el);
   const writeBtn = $<HTMLButtonElement>('[data-write]', el);
-  const switcherEl = $('[data-switcher]', el);
-  const filterRowEl = $('[data-btl-filter]', el);
   const entriesEl = $('[data-entries]', el);
 
   type ActorNode = {
+    owner: 'hamham' | 'beto';
     key: string;
     actorEl: HTMLElement;
     rippleEl: HTMLElement;
@@ -447,14 +389,8 @@ export function openDiaryJar(): void {
   );
 
   let entries: DiaryEntryMeta[] = [];
-  let bottles: SeaBottle[] = partitionIntoSeaBottles([], pref.bottle);
-
-  const MAX_PER_SEA_PAGE = 3;
-  const visibleSeaBottles = (): SeaBottle[] => {
-    const maxPage = Math.max(0, Math.ceil(bottles.length / MAX_PER_SEA_PAGE) - 1);
-    if (seaPageIdx > maxPage) seaPageIdx = maxPage;
-    return bottles.slice(seaPageIdx * MAX_PER_SEA_PAGE, (seaPageIdx + 1) * MAX_PER_SEA_PAGE);
-  };
+  let floatingBottles: [PersonalBottle, PersonalBottle] = partitionPersonalBottles([], pref.bottle).floating;
+  let plantedBottles: PersonalBottle[] = [];
 
   let waveRaf = 0;
   let wW = 340;
@@ -474,9 +410,9 @@ export function openDiaryJar(): void {
   requestAnimationFrame(syncCanvasSize);
 
   const waveHeightAt = (x: number, tSec: number, layer: number): number => {
-    const base = wH * (layer === 0 ? 0.56 : layer === 1 ? 0.62 : 0.67);
-    const a1 = layer === 0 ? 5.5 : layer === 1 ? 7.8 : 9.0;
-    const a2 = layer === 0 ? 3.2 : 4.5;
+    const base = wH * (layer === 0 ? 0.54 : layer === 1 ? 0.60 : 0.66);
+    const a1 = layer === 0 ? 5.2 : layer === 1 ? 7.6 : 8.8;
+    const a2 = layer === 0 ? 3.0 : 4.2;
     return (
       base +
       Math.sin(x * 0.02 + tSec * (1.15 + layer * 0.42) + layer) * a1 +
@@ -484,43 +420,22 @@ export function openDiaryJar(): void {
     );
   };
 
-  const computeSlotPose = (slotIdx: number, slotCount: number, tSec: number, isFocused: boolean) => {
-    let driftX = 0;
-    let driftVx = 0;
-    let scale = 0.98;
-    if (slotCount <= 1) {
-      const maxDrift = Math.max(42, (wW - 150) * 0.44);
-      const ph1 = tSec * 0.44;
-      const ph2 = tSec * 0.21 + 1.3;
-      driftX = Math.sin(ph1) * (maxDrift * 0.72) + Math.sin(ph2) * (maxDrift * 0.28);
-      driftVx = Math.cos(ph1) * 0.44 * (maxDrift * 0.72) + Math.cos(ph2) * 0.21 * (maxDrift * 0.28);
-      scale = 0.98;
-    } else if (slotCount === 2) {
-      const lane = (slotIdx === 0 ? -1 : 1) * Math.min(92, wW * 0.23);
-      const amp = Math.min(20, wW * 0.052);
-      const spd = 0.46 + slotIdx * 0.07;
-      const ph = tSec * spd + slotIdx * 2.35;
-      driftX = lane + Math.sin(ph) * amp;
-      driftVx = Math.cos(ph) * spd * amp;
-      scale = isFocused ? 0.9 : 0.84;
-    } else {
-      const lane = (slotIdx - 1) * Math.min(108, wW * 0.305);
-      const amp = Math.min(11, wW * 0.03);
-      const spd = 0.45 + slotIdx * 0.06;
-      const ph = tSec * spd + slotIdx * 2.1;
-      driftX = lane + Math.sin(ph) * amp;
-      driftVx = Math.cos(ph) * spd * amp;
-      const baseScale = slotIdx === 1 ? 0.77 : 0.73;
-      scale = isFocused ? baseScale + 0.07 : baseScale;
-    }
+  const computeOwnerPose = (slotIdx: number, tSec: number) => {
+    const lane = (slotIdx === 0 ? -1 : 1) * Math.min(86, wW * 0.225);
+    const amp = Math.min(22, wW * 0.06);
+    const spd = 0.46 + slotIdx * 0.09;
+    const ph = tSec * spd + slotIdx * 2.4;
+    const driftX = lane + Math.sin(ph) * amp + Math.sin(tSec * 0.23 + slotIdx * 1.3) * (amp * 0.28);
+    const driftVx = Math.cos(ph) * spd * amp;
+    const scale = 0.86;
 
     const cx = wW * 0.5 + driftX;
     const wy = waveHeightAt(cx, tSec, 1);
     const wyNext = waveHeightAt(cx + 8, tSec, 1);
     const slopeDeg = (Math.atan2(wyNext - wy, 8) * 180) / Math.PI;
-    const baseLean = slotCount === 1 ? 9 : slotIdx % 2 === 0 ? 7 : -6;
-    const tilt = baseLean + slopeDeg * 0.92 + driftVx * 0.14 + Math.sin(tSec * 1.35 + slotIdx * 1.7) * 3.2;
-    const bobY = wy - wH * 0.62;
+    const baseLean = slotIdx === 0 ? 8 : -7;
+    const tilt = baseLean + slopeDeg * 0.92 + driftVx * 0.14 + Math.sin(tSec * 1.35 + slotIdx * 1.8) * 3.2;
+    const bobY = wy - wH * 0.60;
     return { driftX, bobY, tilt, scale };
   };
 
@@ -532,7 +447,7 @@ export function openDiaryJar(): void {
     botC: string,
     crestC: string,
   ) => {
-    const g = ctx.createLinearGradient(0, wH * 0.46, 0, wH);
+    const g = ctx.createLinearGradient(0, wH * 0.44, 0, wH);
     g.addColorStop(0, topC);
     g.addColorStop(1, botC);
     ctx.fillStyle = g;
@@ -578,15 +493,13 @@ export function openDiaryJar(): void {
         }
       }
 
-      const n = actorNodes.length;
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < actorNodes.length; i++) {
         const node = actorNodes[i];
-        const isFocused = selectedBottleKey !== 'all' && selectedBottleKey === node.key;
-        const pose = computeSlotPose(i, n, t, isFocused);
+        const pose = computeOwnerPose(i, t);
         node.liveDriftX = pose.driftX;
         node.liveBobY = pose.bobY;
         node.liveScale = pose.scale;
-        if (castingBottleKey === node.key) continue;
+        if (castingOwner === node.owner) continue;
         node.actorEl.style.transform = `translate3d(${pose.driftX.toFixed(1)}px, ${pose.bobY.toFixed(1)}px, 0) rotate(${pose.tilt.toFixed(2)}deg) scale(${pose.scale.toFixed(3)})`;
         const rScale = 0.88 + 0.16 * Math.sin(t * 2.2 + i * 1.5);
         node.rippleEl.style.transform = `translate(-50%, -50%) scale(${rScale.toFixed(2)})`;
@@ -596,130 +509,65 @@ export function openDiaryJar(): void {
   };
   waveRaf = requestAnimationFrame(stepWaves);
 
-  const bottleLabel = (b: SeaBottle): string => {
-    const sameStyleCount = bottles.filter((x) => x.style === b.style).length;
-    return sameStyleCount > 1 ? `${BOTTLE_SHORT_NAMES[b.style]} #${b.subIndex}` : BOTTLE_SHORT_NAMES[b.style];
-  };
-
-  const renderBottleSwitcher = () => {
-    const totalPages = Math.ceil(bottles.length / MAX_PER_SEA_PAGE);
-    if (totalPages > 1) {
-      switcherEl.classList.remove('hide');
-      switcherEl.innerHTML = Array.from({ length: totalPages }, (_, idx) => {
-        return `<button type="button" class="btl-dot ${idx === seaPageIdx ? 'on' : ''}" data-spg="${idx}">${idx + 1}</button>`;
-      }).join('');
-      $$('[data-spg]', switcherEl).forEach((btn) =>
-        btn.addEventListener('click', () => {
-          seaPageIdx = Number((btn as HTMLElement).dataset.spg) || 0;
-          renderBottleSwitcher();
-          renderSeaBottles();
-        }),
-      );
-    } else {
-      switcherEl.classList.add('hide');
+  const renderPlantedSandBottles = () => {
+    if (!plantedBottles.length) {
+      sandStripEl.classList.add('hide');
+      sandStripEl.innerHTML = '';
+      return;
     }
+    sandStripEl.classList.remove('hide');
+    sandStripEl.innerHTML = `<div class="sand-shore-bg"></div><div class="sand-bottles-row">${plantedBottles
+      .map((pb, idx) => {
+        const ownerName = pb.owner === 'beto' ? PEOPLE.beto.name : PEOPLE.ham.name;
+        const tilt = idx % 2 === 0 ? -15 : 14;
+        return `<button type="button" class="sand-planted-btl ${pb.owner}" style="--pt:${tilt}deg" data-pbtl="${pb.key}" aria-label="${ownerName} dolu şişe">
+          <div class="spb-glass">
+            ${seaBottleSVG(pb.style, pb.owner === 'beto', 52, 76)}
+            ${seaBottleSheenSVG(52, 76)}
+          </div>
+          <span class="spb-mound"></span>
+        </button>`;
+      })
+      .join('')}</div>`;
 
-    if (bottles.length > 1) {
-      filterRowEl.classList.remove('hide');
-      filterRowEl.innerHTML =
-        `<button type="button" class="btl-fchip ${selectedBottleKey === 'all' ? 'on' : ''}" data-bf="all">Tüm Şişeler</button>` +
-        bottles
-          .map(
-            (b) =>
-              `<button type="button" class="btl-fchip ${selectedBottleKey === b.key ? 'on' : ''}" data-bf="${b.key}">${bottleLabel(b)}</button>`,
-          )
-          .join('');
-      $$('[data-bf]', filterRowEl).forEach((btn) =>
-        btn.addEventListener('click', () => {
-          const k = (btn as HTMLElement).dataset.bf || 'all';
-          selectedBottleKey = k;
-          if (k !== 'all') {
-            const idx = bottles.findIndex((b) => b.key === k);
-            if (idx >= 0) seaPageIdx = Math.floor(idx / MAX_PER_SEA_PAGE);
-          }
-          renderBottleSwitcher();
-          renderSeaBottles();
-          renderList();
-        }),
-      );
-    } else {
-      selectedBottleKey = 'all';
-      filterRowEl.classList.add('hide');
-    }
+    $$('[data-pbtl]', sandStripEl).forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const key = (btn as HTMLElement).dataset.pbtl;
+        const pb = plantedBottles.find((x) => x.key === key);
+        if (!pb) return;
+        const ownerOf = pb.owner === 'beto' ? PEOPLE.beto.of : PEOPLE.ham.of;
+        toast(`${ownerOf} dolan #${pb.index} şişesi · Kumsalda saklı`, I.jar(14), 2600);
+      }),
+    );
   };
 
   const renderSeaBottles = () => {
     stageActorsEl.innerHTML = '';
     actorNodes = [];
-    const vis = visibleSeaBottles();
     const nowSec = performance.now() * 0.001;
 
-    vis.forEach((btl, slotIdx) => {
-      const isFocused = selectedBottleKey !== 'all' && selectedBottleKey === btl.key;
-      const isDimmed = selectedBottleKey !== 'all' && selectedBottleKey !== btl.key;
-      const nodeEl = h(`<div class="bottle-actor ${isFocused ? 'focused' : ''} ${isDimmed ? 'dimmed' : ''}" data-bkey="${btl.key}">
+    // 2 ayrı kişisel şişe: solda Huu huu'nun cam şişesi, sağda Beto'nun cam şişesi
+    floatingBottles.forEach((btl, slotIdx) => {
+      const ownerIsBeto = btl.owner === 'beto';
+      const ownerName = ownerIsBeto ? PEOPLE.beto.name : PEOPLE.ham.name;
+      const nodeEl = h(`<div class="bottle-actor personal-${btl.owner}" data-bkey="${btl.key}">
         <div class="bottle-ripple" data-ripple></div>
         <div class="bottle-body">
-          ${seaBottleSVG(btl.style, isBeto)}
-          <div class="btl-scrolls" data-notes></div>
+          ${seaBottleSVG(btl.style, ownerIsBeto)}
           ${seaBottleSheenSVG()}
         </div>
+        <div class="btl-owner-tag ${btl.owner}">${ownerName}</div>
       </div>`);
 
       const rippleEl = $('[data-ripple]', nodeEl);
-      const notesEl = $('[data-notes]', nodeEl);
-
-      const visibleEntries = btl.entries.slice(0, BOTTLE_TOTAL).reverse();
-      visibleEntries.forEach((entry, idx) => {
-        const hVal = hash(entry.id);
-        const col = idx % 5;
-        const row = Math.floor(idx / 5);
-        const jitterX = (hVal % 11) - 5;
-        const jitterY = ((hVal >>> 4) % 7) - 3;
-        const rot = ((hVal >>> 8) % 34) - 17;
-        const leftPct = 9 + col * 18.5 + jitterX * 0.5;
-        const bottomPx = 6 + row * 22 + jitterY * 0.6;
-        const btn = h(`<button type="button" class="btl-scroll ${entry.from} ${entry.mine ? 'mine' : 'sealed'}"
-          style="left:${leftPct.toFixed(1)}%;bottom:${bottomPx.toFixed(1)}px;--r:${rot}deg"
-          aria-label="${entry.mine ? fmtVintageDate(entry.entryDate) : pa.name}">
-          ${rolledScrollSVG(entry.from, entry.paperStyle)}
-        </button>`);
-        btn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          if (entry.mine) {
-            void openVintageReader(entry);
-          } else {
-            btn.animate(
-              [
-                { transform: `rotate(${rot}deg) translateX(0)` },
-                { transform: `rotate(${rot - 8}deg) translateX(-2px)` },
-                { transform: `rotate(${rot + 8}deg) translateX(2px)` },
-                { transform: `rotate(${rot}deg) translateX(0)` },
-              ],
-              { duration: 340, easing: 'ease-out' },
-            );
-            toast(`${pa.of} anısı · İleride birlikte açmak için şişede birikiyor`, I.lock(14), 2600);
-          }
-        });
-        notesEl.appendChild(btn);
-      });
-
-      if (bottles.length > 1) {
-        nodeEl.addEventListener('click', () => {
-          selectedBottleKey = selectedBottleKey === btl.key ? 'all' : btl.key;
-          renderBottleSwitcher();
-          renderSeaBottles();
-          renderList();
-        });
-      }
-
-      const pose = computeSlotPose(slotIdx, vis.length, nowSec, isFocused);
-      if (castingBottleKey === btl.key) {
+      const pose = computeOwnerPose(slotIdx, nowSec);
+      if (castingOwner === btl.owner) {
         nodeEl.style.opacity = '0';
       }
       nodeEl.style.transform = `translate3d(${pose.driftX.toFixed(1)}px, ${pose.bobY.toFixed(1)}px, 0) rotate(${pose.tilt.toFixed(2)}deg) scale(${pose.scale.toFixed(3)})`;
       stageActorsEl.appendChild(nodeEl);
       actorNodes.push({
+        owner: btl.owner,
         key: btl.key,
         actorEl: nodeEl,
         rippleEl,
@@ -728,19 +576,17 @@ export function openDiaryJar(): void {
         liveScale: pose.scale,
       });
     });
+
+    renderPlantedSandBottles();
   };
 
   const renderList = () => {
-    const sourceEntries =
-      selectedBottleKey === 'all'
-        ? entries
-        : bottles.find((b) => b.key === selectedBottleKey)?.entries ?? [];
-    const list = tab === 'mine' ? sourceEntries.filter((e) => e.mine) : sourceEntries.filter((e) => !e.mine);
+    const list = tab === 'mine' ? entries.filter((e) => e.mine) : entries.filter((e) => !e.mine);
     entriesEl.innerHTML = '';
 
     if (!list.length) {
       entriesEl.innerHTML = `<div class="jar-empty">${
-        tab === 'mine' ? 'Şişede henüz bir anın yok.' : `${pa.name} henüz bir anı bırakmadı.`
+        tab === 'mine' ? 'Şişende henüz bir anın yok.' : `${pa.name} henüz bir anı bırakmadı.`
       }</div>`;
       return;
     }
@@ -765,64 +611,31 @@ export function openDiaryJar(): void {
     }
   };
 
-  const reload = async (focusKey?: string) => {
+  const reload = async () => {
     try {
       const res = await fetchDiaryJar();
       entries = res.entries;
-      bottles = partitionIntoSeaBottles(entries, pref.bottle);
-      if (focusKey) {
-        const idx = bottles.findIndex((b) => b.key === focusKey);
-        if (idx >= 0) seaPageIdx = Math.floor(idx / MAX_PER_SEA_PAGE);
-      }
-      if (selectedBottleKey !== 'all' && !bottles.some((b) => b.key === selectedBottleKey)) {
-        selectedBottleKey = 'all';
-      }
-      renderBottleSwitcher();
+      const part = partitionPersonalBottles(entries, pref.bottle);
+      floatingBottles = part.floating;
+      plantedBottles = part.planted;
       renderSeaBottles();
       renderList();
+      core.refreshSeaBottles(entries);
     } catch {
       toast('Şişe yüklenemedi', I.info(14));
     }
-  };
-
-  const prepareTargetBottleForCast = (bStyle: BottleStyle): string => {
-    if (!entries.length) {
-      const k = `${bStyle}-1`;
-      bottles = [{ key: k, style: bStyle, subIndex: 1, entries: [], mineCount: 0, partnerCount: 0 }];
-      seaPageIdx = 0;
-      renderBottleSwitcher();
-      renderSeaBottles();
-      return k;
-    }
-    const matching = bottles.filter((b) => b.style === bStyle);
-    const last = matching[matching.length - 1];
-    if (last && last.mineCount < BOTTLE_PER_PERSON) {
-      const idx = bottles.findIndex((b) => b.key === last.key);
-      if (idx >= 0) seaPageIdx = Math.floor(idx / MAX_PER_SEA_PAGE);
-      renderBottleSwitcher();
-      renderSeaBottles();
-      return last.key;
-    }
-    const nextSub = last ? last.subIndex + 1 : 1;
-    const newKey = `${bStyle}-${nextSub}`;
-    bottles.push({ key: newKey, style: bStyle, subIndex: nextSub, entries: [], mineCount: 0, partnerCount: 0 });
-    seaPageIdx = Math.floor((bottles.length - 1) / MAX_PER_SEA_PAGE);
-    renderBottleSwitcher();
-    renderSeaBottles();
-    return newKey;
   };
 
   const playCastIntoSea = async (
     who: 'hamham' | 'beto',
     bStyle: BottleStyle,
     pStyle: PaperStyle,
-    targetKey: string,
     fromRect: DOMRect,
     snippetText: string,
   ) => {
     if (reduced()) return;
-    castingBottleKey = targetKey;
-    const targetNode = actorNodes.find((n) => n.key === targetKey);
+    castingOwner = who;
+    const targetNode = actorNodes.find((n) => n.owner === who);
     if (targetNode) targetNode.actorEl.style.opacity = '0';
 
     const root = document.getElementById('app') || document.body;
@@ -927,12 +740,12 @@ export function openDiaryJar(): void {
         ).finished;
       }
 
-      const liveNode = actorNodes.find((n) => n.key === targetKey);
+      const liveNode = actorNodes.find((n) => n.owner === who);
       const landDriftX = liveNode ? liveNode.liveDriftX : 0;
-      const landScale = liveNode ? liveNode.liveScale : 0.9;
+      const landScale = liveNode ? liveNode.liveScale : 0.86;
       const oceanRect = oceanEl.getBoundingClientRect();
       const targetX = oceanRect.left - rootRect.left + oceanRect.width * 0.5 + landDriftX;
-      const targetY = oceanRect.top - rootRect.top + oceanRect.height * 0.56;
+      const targetY = oceanRect.top - rootRect.top + oceanRect.height * 0.55;
       const dx = targetX - cx;
       const dy = targetY - (cy + 36);
       sparksEl.style.transform = `translateX(${landDriftX.toFixed(1)}px)`;
@@ -993,7 +806,7 @@ export function openDiaryJar(): void {
 
       await hurlAnim.finished;
 
-      const endNode = actorNodes.find((n) => n.key === targetKey);
+      const endNode = actorNodes.find((n) => n.owner === who);
       if (endNode) {
         endNode.actorEl.style.opacity = '1';
         const dX = endNode.liveDriftX;
@@ -1013,7 +826,7 @@ export function openDiaryJar(): void {
         n.actorEl.style.opacity = '1';
       });
       stage.remove();
-      castingBottleKey = null;
+      castingOwner = null;
     }
   };
 
@@ -1240,10 +1053,10 @@ export function openDiaryJar(): void {
     $('[data-go]', body).addEventListener('click', async () => {
       pref = { bottle: chosenBottle, paper: chosenPaper };
       saveAtelierStyle(chosenBottle, chosenPaper);
-      if (!entries.length) {
-        bottles = partitionIntoSeaBottles([], chosenBottle);
-        renderSeaBottles();
-      }
+      const part = partitionPersonalBottles(entries, chosenBottle);
+      floatingBottles = part.floating;
+      plantedBottles = part.planted;
+      renderSeaBottles();
       await sh.close();
       openVintageWriter(chosenBottle, chosenPaper);
     });
@@ -1714,7 +1527,7 @@ export function openDiaryJar(): void {
       const primaryDbMood = MEMORY_MOODS.find((m) => m.id === moodArr[0])?.dbMood ?? 'heart';
 
       try {
-        const targetKey = prepareTargetBottleForCast(bStyle);
+        const meDb = toDbWho(state.me);
         const saveP = saveDiaryEntry({
           title: '',
           text,
@@ -1732,10 +1545,10 @@ export function openDiaryJar(): void {
         });
         void sh.close();
         await Promise.all([
-          playCastIntoSea(toDbWho(state.me), bStyle, pStyle, targetKey, fromRect, text || 'Bir anı…'),
+          playCastIntoSea(meDb, bStyle, pStyle, fromRect, text || 'Bir anı…'),
           saveP,
         ]);
-        await reload(targetKey);
+        await reload();
       } catch {
         sealBtn.disabled = false;
         toast('Kaydedilemedi, tekrar dene', I.info(14));

@@ -9,6 +9,12 @@ import { core } from './core';
 import { KIND_TR } from '../gokyuzu/weather';
 import { getServerNowMs } from '../lib/stars';
 import { updateAppBadge } from '../lib/pwa';
+import {
+  getSavedAtelierStyle,
+  partitionPersonalBottles,
+  type BottleStyle,
+  type DiaryEntryMeta,
+} from '../lib/diary';
 
 let homeTickId = 0;
 
@@ -65,9 +71,114 @@ export function buildHome(): HTMLElement {
   return el;
 }
 
-/** Kumsal ön planı: palmiyeler + mumlar. 360° panoramada her öğe kendi dünya x'inde durur;
- *  placeForeground her karede en yakın kopyaya yerleştirir (sonsuz kaydırma, palmiyeler tekrar tekrar karşına çıkar). */
-export type FgItem = { el: HTMLElement; wx: number; w: number; shown: boolean };
+/** Kumsal ön planı: palmiyeler + mumlar + denizde yüzen 2 kişisel şişe + kuma saplanmış dolu şişeler. */
+export type FgItem = { el: HTMLElement; wx: number; w: number; shown: boolean; isBottle?: boolean };
+type FgHost = HTMLElement & { _items?: FgItem[]; _seaMeta?: { shoreY: number; x0: number } };
+
+function miniGlassBottleSVG(style: BottleStyle, owner: 'hamham' | 'beto', planted = false): string {
+  const fill =
+    style === 'emerald'
+      ? 'rgba(84, 198, 158, 0.42)'
+      : style === 'shell'
+        ? 'rgba(170, 226, 246, 0.38)'
+        : owner === 'beto'
+          ? 'rgba(255, 206, 228, 0.36)'
+          : 'rgba(202, 234, 255, 0.36)';
+  const stroke =
+    style === 'emerald'
+      ? 'rgba(164, 238, 208, 0.72)'
+      : owner === 'beto'
+        ? 'rgba(255, 214, 232, 0.72)'
+        : 'rgba(220, 242, 255, 0.74)';
+  const ribbon = owner === 'beto' ? '#ff84b0' : '#7ea8ff';
+  const rot = planted ? 0 : owner === 'beto' ? -18 : 22;
+  return `<svg class="sb-svg" viewBox="0 0 48 54" width="44" height="49" aria-hidden="true">
+    <g transform="rotate(${rot} 24 27)">
+      <rect x="20.5" y="4" width="7" height="6" rx="1.6" fill="#c99b6b" stroke="#6f4b2a" stroke-width="0.8"/>
+      <path d="M19.5 10h9l5 7.5v19a5 5 0 0 1-5 5h-9a5 5 0 0 1-5-5v-19L19.5 10Z" fill="${fill}" stroke="${stroke}" stroke-width="1.35"/>
+      <path d="M19 13.5 Q24 15.6 29 13.5" fill="none" stroke="${ribbon}" stroke-width="2.1" stroke-linecap="round"/>
+      ${
+        style === 'shell'
+          ? `<path d="M24 19 c-3 0 -4.5 2.5 -3.5 4.8 L24 24.5 L27.5 23.8 C28.5 21.5 27 19 24 19 Z" fill="#ffd9c8" opacity=".88"/>`
+          : ''
+      }
+      <path d="M17.5 20v14" stroke="rgba(255,255,255,0.48)" stroke-width="1.3" stroke-linecap="round"/>
+    </g>
+  </svg>`;
+}
+
+export function syncHomeSeaBottles(fgEl: HTMLElement | null, entries: DiaryEntryMeta[] = []): void {
+  if (!fgEl) return;
+  const host = fgEl as FgHost;
+  const items = host._items;
+  const meta = host._seaMeta;
+  if (!items || !meta) return;
+
+  // Eski şişe öğelerini temizle
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (items[i].isBottle) {
+      items[i].el.remove();
+      items.splice(i, 1);
+    }
+  }
+
+  const { shoreY, x0 } = meta;
+  const pref = getSavedAtelierStyle();
+  const { floating, planted } = partitionPersonalBottles(entries, pref.bottle);
+
+  const addBottle = (wx: number, top: number, html: string) => {
+    const wrap = h(
+      `<div class="fgi" style="position:absolute;left:0;top:${top}px;width:58px;will-change:transform"><div style="will-change:transform">${html}</div></div>`,
+    );
+    wrap.querySelector('.sea-bottle')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      core.openJar();
+    });
+    fgEl.appendChild(wrap);
+    items.push({ el: wrap, wx, w: 58, shown: true, isBottle: true });
+  };
+
+  // 1) Denizde yan yana bağımsız akıntılarla sağa-sola süzülen 2 kişisel cam şişe (Huu huu + Beto)
+  floating.forEach((b, idx) => {
+    const wx = idx === 0 ? x0 - 48 : x0 + 62;
+    const top = idx === 0 ? shoreY - 46 : shoreY - 36;
+    const driftCls = idx === 0 ? 'drift-a' : 'drift-b';
+    const ownerName = b.owner === 'beto' ? PEOPLE.beto.name : PEOPLE.ham.name;
+    addBottle(
+      wx,
+      top,
+      `<button type="button" class="sea-bottle floating ${driftCls} owner-${b.owner}" aria-label="${ownerName} anı şişesi">
+        <span class="sb-ripple"></span>
+        ${miniGlassBottleSVG(b.style, b.owner, false)}
+      </button>`,
+    );
+  });
+
+  // 2) Dolan cam şişeler (10 anı) kumsala eğik şekilde saplanır ve çoğalır
+  const sandSlots: [number, number, number][] = [
+    [-112, 26, -17],
+    [118, 30, 15],
+    [-176, 40, -13],
+    [182, 42, 18],
+    [-58, 48, 12],
+    [54, 46, -14],
+    [-238, 34, -16],
+    [244, 36, 14],
+  ];
+  planted.slice(0, sandSlots.length).forEach((pb, i) => {
+    const [dx, dy, tilt] = sandSlots[i];
+    const ownerName = pb.owner === 'beto' ? PEOPLE.beto.name : PEOPLE.ham.name;
+    addBottle(
+      x0 + dx,
+      shoreY + dy,
+      `<button type="button" class="sea-bottle planted owner-${pb.owner}" style="--pt:${tilt}deg" aria-label="${ownerName} dolu şişesi">
+        <span class="sb-planted-wrap">${miniGlassBottleSVG(pb.style, pb.owner, true)}</span>
+        <span class="sb-sand-mound"></span>
+      </button>`,
+    );
+  });
+}
+
 export function buildForeground(P: number, H: number, shoreY: number, x0: number): HTMLElement {
   void P;
   const fg = h(`<div class="scene-fg" style="width:100%"></div>`);
@@ -130,28 +241,8 @@ export function buildForeground(P: number, H: number, shoreY: number, x0: number
     toast(`${PEOPLE[pa].of} mumu · ${pa === 'beto' ? 'ahududu kokulu' : 'vanilya kokulu'}`, I.heart(14));
   });
 
-  // Denizde dalgalarla süzülen mektup şişesi (dokununca Denizdeki Şişemiz açılır)
-  const seaBottleWrap = add(
-    x0 + 24,
-    shoreY - 38,
-    56,
-    `<button type="button" class="sea-bottle" aria-label="Anı şişemiz">
-      <span class="sb-ripple"></span>
-      <svg class="sb-svg" viewBox="0 0 48 48" width="44" height="44">
-        <g transform="rotate(24 24 24)">
-          <rect x="20.5" y="5" width="7" height="5" rx="1.5" fill="#c99b6b"/>
-          <path d="M19.5 10h9l4.5 6.5v16a4.5 4.5 0 0 1-4.5 4.5h-9A4.5 4.5 0 0 1 15 32.5v-16L19.5 10Z" fill="rgba(195,232,255,0.28)" stroke="rgba(255,255,255,0.62)" stroke-width="1.3"/>
-          <rect x="20.5" y="18" width="4.2" height="11" rx="1.5" transform="rotate(-10 22.5 23.5)" fill="#f3e4c6"/>
-          <rect x="23.5" y="19" width="4.2" height="10.5" rx="1.5" transform="rotate(12 25.5 24)" fill="#f3e4c6"/>
-          <path d="M17.5 18v12" stroke="rgba(255,255,255,0.45)" stroke-width="1.3" stroke-linecap="round"/>
-        </g>
-      </svg>
-    </button>`,
-  );
-  seaBottleWrap.querySelector('.sea-bottle')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    core.openJar();
-  });
+  (fg as FgHost)._seaMeta = { shoreY, x0 };
+  syncHomeSeaBottles(fg, []);
 
   return fg;
 }
@@ -232,6 +323,70 @@ export function showLive(
     actions: drawActions,
     ms: activity === 'left' ? 5200 : activity === 'drawing' || activity === 'invite' ? 6000 : 6200,
   });
+}
+
+/** Partner gönderdiğin yıldıza kalp bıraktığında açılan özel romantik beğeni bildirimi */
+export function showStarLikedBanner(starId: string, kind: string) {
+  const root = document.getElementById('app') || core.homeEl;
+  if (!root) return;
+  root.querySelector('.like-pop')?.remove();
+
+  const p = PEOPLE[state.partner];
+  const kindSub =
+    kind === 'photo'
+      ? 'Gönderdiğin fotoğrafa kalp bıraktı'
+      : kind === 'voice'
+        ? 'Gönderdiğin ses kaydına kalp bıraktı'
+        : kind === 'draw'
+          ? 'Gönderdiğin çizime kalp bıraktı'
+          : 'Gönderdiğin mesaja kalp bıraktı';
+  const targetStar = state.stars.find((s) => s.id === starId);
+
+  const el = h(`<div class="like-pop from-${state.partner}" role="status" aria-live="polite">
+    <div class="lp-glow"></div>
+    <div class="lp-badge">
+      <span class="lp-heart">${I.heartFill(20)}</span>
+      <span class="lp-mini-hearts" aria-hidden="true"><i>♥</i><i>♥</i><i>♥</i></span>
+    </div>
+    <div class="lp-tx">
+      <b>${p.name} yıldızını beğendi</b>
+      <i>${kindSub}</i>
+    </div>
+    ${targetStar ? `<button type="button" class="lp-btn" data-go>Gör</button>` : ''}
+  </div>`);
+
+  root.appendChild(el);
+  el.animate(
+    [
+      { opacity: 0, transform: 'translate3d(0, -18px, 0) scale(.94)' },
+      { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+    ],
+    { duration: 380, easing: 'cubic-bezier(.22,.85,.3,1)', fill: 'forwards' },
+  );
+
+  let closed = false;
+  const dismiss = async () => {
+    if (closed || !el.isConnected) return;
+    closed = true;
+    await el
+      .animate(
+        [
+          { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+          { opacity: 0, transform: 'translate3d(0, -14px, 0) scale(.95)' },
+        ],
+        { duration: 240, easing: 'ease-in', fill: 'forwards' },
+      )
+      .finished.catch(() => undefined);
+    el.remove();
+  };
+
+  el.querySelector('[data-go]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    void dismiss();
+    if (targetStar) core.scrollToStar(targetStar, 700);
+  });
+  el.addEventListener('click', () => void dismiss());
+  window.setTimeout(() => void dismiss(), 6200);
 }
 
 /* ---------- kalp: mumdan kalp yükselir; ikiniz 5 sn içinde dokunursanız büyük kalp ---------- */

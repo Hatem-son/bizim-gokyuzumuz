@@ -108,3 +108,16 @@ export async function triggerPushNotification(params: {
   }
 }
 
+export async function triggerStarLikePush(kind: string): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  const sb = getSupabase();
+  if (!sb) return;
+  try {
+    await sb.functions.invoke('send-push', {
+      body: { mode: 'star_like', kind },
+    });
+  } catch {
+    // Push failure should never block like notification
+  }
+}
+

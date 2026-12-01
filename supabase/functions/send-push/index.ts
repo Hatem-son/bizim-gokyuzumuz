@@ -256,7 +256,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const senderWho = senderProfile.who as 'hamham' | 'beto';
     const recipientWho: 'hamham' | 'beto' = senderWho === 'hamham' ? 'beto' : 'hamham';
-    const senderName = senderWho === 'hamham' ? 'Ham ham' : 'Beto';
+    const senderName = senderWho === 'hamham' ? 'Huu huu' : 'Beto';
 
     const { data: recipient } = await admin
       .from('profiles')
@@ -266,6 +266,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     if (!recipient?.push_subscription) {
       return json({ sent: false, reason: 'no_subscription' }, 200, corsHeaders);
+    }
+
+    if (body.mode === 'star_like') {
+      const res = await sendToProfile(admin, recipient, {
+        title: `${senderName} yıldızını beğendi`,
+        body: 'Gönderdiğin yıldıza kalp bıraktı 🤍',
+        url: '/',
+      });
+      return json(res, 200, corsHeaders);
     }
 
     // Bildirimde yalnızca "Bir yıldızın var" yazar, başka hiçbir şey yazmaz

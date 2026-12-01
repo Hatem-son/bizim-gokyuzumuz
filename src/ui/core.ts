@@ -8,7 +8,7 @@ import type { SkyWorker } from '../gokyuzu/workerClient';
 import type { Plane } from '../gokyuzu/plane';
 import type { Kind, Star } from './state';
 import type { BoardResult, DrawLivePacket, Stroke } from './draw';
-import type { DiaryPeekPacket } from '../lib/diary';
+import type { DiaryEntryMeta, DiaryPeekPacket } from '../lib/diary';
 
 export const core = {
   engine: null as unknown as Engine,
@@ -50,6 +50,8 @@ export const core = {
   landMyDrawing: async (_strokes: Stroke[], _sid?: string, _collab?: boolean): Promise<void> => {},
   markDrawSessionLanded: (_sidOrStarId: string) => {},
   onSendHeart: () => {},
+  onLikeStar: (_starId: string, _kind: string) => {},
+  refreshSeaBottles: (_entries?: DiaryEntryMeta[]) => {},
   onOutboxChange: () => {},
   setMyLiveActivity: (_act: 'writing' | 'sending' | 'drawing' | 'photo' | 'voice' | 'idle') => {},
   onPersona: () => {},

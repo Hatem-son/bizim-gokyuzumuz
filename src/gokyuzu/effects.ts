@@ -196,8 +196,10 @@ export function drawUserStar(
   const sn = Math.sin(((now / period + ph) % 1) * Math.PI * 2);
   const breath = 0.5 + 0.5 * sn;
   const boost = o.arrivedAt && now - o.arrivedAt < 10000 ? 1.35 : 1;
-  const a = clamp(0.84 + 0.14 * breath * boost, 0.72, 1) * ext * exp;
-  const sc = 1 + 0.08 * breath * boost;
+  const unreadBoost = o.unread ? 1.38 : 1;
+  const unreadBreath = o.unread ? 0.5 + 0.5 * Math.sin(((now / 2100 + ph) % 1) * Math.PI * 2) : breath;
+  const a = clamp((o.unread ? 0.94 : 0.84) + 0.14 * unreadBreath * boost, 0.72, 1) * ext * exp;
+  const sc = (1 + (o.unread ? 0.16 : 0.08) * unreadBreath * boost) * unreadBoost;
 
   // Doygun renk: mavi (#6396ff) / pembe (#ff629a) / ela (#e5a84b)
   const isPink = /ff8db5|ffadcc|f0457c/i.test(o.tint);
@@ -209,61 +211,79 @@ export function drawUserStar(
     const d = o.daylight * exp;
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 0.26 * d;
-    c.drawImage(glow('#091028', 24), x - 10, y - 10, 20, 20);
-    c.globalAlpha = 0.88 * d * a;
+    c.drawImage(glow('#091028', 24), x - 10 * unreadBoost, y - 10 * unreadBoost, 20 * unreadBoost, 20 * unreadBoost);
+    c.globalAlpha = 0.92 * d * a;
     c.drawImage(glow(haloCol, 48), x - 11.5 * sc, y - 11.5 * sc, 23 * sc, 23 * sc);
-    c.globalAlpha = 0.94 * d;
-    c.drawImage(glow('#ffffff', 24), x - 3.6 * sc, y - 3.6 * sc, 7.2 * sc, 7.2 * sc);
+    c.globalAlpha = 0.98 * d;
+    c.drawImage(glow('#ffffff', 24), x - 3.8 * sc, y - 3.8 * sc, 7.6 * sc, 7.6 * sc);
+    if (o.unread) {
+      const rt = ((now + (h % 2600)) % 2600) / 2600;
+      const rr = 7 + 17 * ease.outCubic(rt);
+      c.strokeStyle = rgba(haloCol, 0.65 * (1 - rt) * d);
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.arc(x, y, rr, 0, 6.2832);
+      c.stroke();
+    }
     c.globalAlpha = 1;
     if (o.daylight > 0.72) return;
   }
 
   // 1) Dış renkli kadifemsi hale (source-over katmanı rengi doygun tutar)
   c.globalCompositeOperation = 'source-over';
-  c.globalAlpha = a * 0.52;
+  c.globalAlpha = a * (o.unread ? 0.68 : 0.52);
   const gOuter = 17.5 * sc;
   c.drawImage(glow(baseHue, 48), x - gOuter, y - gOuter, gOuter * 2, gOuter * 2);
 
   // 2) İç ışıltılı korona + parlak beyaz nokta çekirdek
   c.globalCompositeOperation = 'lighter';
-  c.globalAlpha = a * 0.88;
+  c.globalAlpha = a * (o.unread ? 0.98 : 0.88);
   const gMid = 9.8 * sc;
   c.drawImage(glow(haloCol, 48), x - gMid, y - gMid, gMid * 2, gMid * 2);
 
-  c.globalAlpha = a * 0.96;
-  const gCore = 3.8 * sc;
+  c.globalAlpha = a * (o.unread ? 1 : 0.96);
+  const gCore = (o.unread ? 4.8 : 3.8) * sc;
   c.drawImage(glow('#ffffff', 24), x - gCore, y - gCore, gCore * 2, gCore * 2);
 
   c.globalCompositeOperation = 'source-over';
   c.globalAlpha = a;
   c.fillStyle = '#ffffff';
-  c.beginPath(); c.arc(x, y, 1.25, 0, 6.2832); c.fill();
+  c.beginPath(); c.arc(x, y, o.unread ? 1.85 : 1.25, 0, 6.2832); c.fill();
 
-  // 3) Etrafında usulca dönen ve göz kırpan 3 minik yıldız tozu zerreciği
+  // 3) Etrafında usulca dönen ve göz kırpan yıldız tozu zerrecikleri (açılmamış yıldızda 5 belirgin parıltı)
   c.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 3; i++) {
-    const mPhase = (now / (2500 + i * 750) + ph + i * 0.34) % 1;
+  const moteCount = o.unread ? 5 : 3;
+  for (let i = 0; i < moteCount; i++) {
+    const mPhase = (now / (o.unread ? 1900 + i * 480 : 2500 + i * 750) + ph + i * (1 / moteCount)) % 1;
     const mFade = Math.sin(Math.PI * mPhase);
     if (mFade < 0.04) continue;
     const baseAng = (((h >>> (i * 5)) % 360) * Math.PI) / 180;
     const dir = i % 2 === 0 ? 1 : -1;
-    const ang = baseAng + now * 0.00024 * dir;
-    const dist = (5.2 + i * 2.1) + mPhase * 3.2;
+    const ang = baseAng + now * (o.unread ? 0.00042 : 0.00024) * dir;
+    const dist = (o.unread ? 7.2 + i * 2.4 : 5.2 + i * 2.1) + mPhase * (o.unread ? 5.2 : 3.2);
     const mx = x + Math.cos(ang) * dist;
     const my = y + Math.sin(ang) * dist;
-    const ms = 1.6 + 0.9 * mFade;
-    c.globalAlpha = a * 0.72 * mFade * mFade;
-    c.drawImage(glow(i === 1 ? '#ffffff' : coreRingCol, 16), mx - ms, my - ms, ms * 2, ms * 2);
+    const ms = (o.unread ? 2.2 : 1.6) + (o.unread ? 1.35 : 0.9) * mFade;
+    c.globalAlpha = a * (o.unread ? 0.92 : 0.72) * mFade * mFade;
+    c.drawImage(glow(i % 2 === 1 ? '#ffffff' : coreRingCol, 16), mx - ms, my - ms, ms * 2, ms * 2);
   }
 
+  // 4) Açılmamış yıldız belirgin parıltı halesi ve genişleyen yumuşak ışık dalgası
   if (o.unread) {
     c.globalCompositeOperation = 'lighter';
-    const t = ((now + (h % 5500)) % 5500) / 1800;
-    if (t < 1) {
-      c.globalAlpha = 0.34 * Math.sin(Math.PI * t) * ext * exp;
-      const s = 14 + 13 * t;
-      c.drawImage(glow(haloCol, 48), x - s, y - s, s * 2, s * 2);
-    }
+    const pulse = 0.5 + 0.5 * Math.sin(((now / 1800 + ph) % 1) * Math.PI * 2);
+    c.globalAlpha = (0.36 + 0.24 * pulse) * ext * exp;
+    const auraR = 24 + 8 * pulse;
+    c.drawImage(glow(haloCol, 48), x - auraR, y - auraR, auraR * 2, auraR * 2);
+
+    const rt = ((now + (h % 2600)) % 2600) / 2600;
+    const ringR = 8 + 20 * ease.outCubic(rt);
+    const ringAlpha = Math.sin(Math.PI * rt) * 0.62 * ext * exp;
+    c.strokeStyle = rgba(mix('#ffffff', baseHue, 0.55), ringAlpha);
+    c.lineWidth = 1.65 - 0.75 * rt;
+    c.beginPath();
+    c.arc(x, y, ringR, 0, 6.2832);
+    c.stroke();
   }
   c.globalCompositeOperation = 'source-over';
   c.globalAlpha = 1;

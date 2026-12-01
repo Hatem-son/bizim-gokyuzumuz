@@ -367,16 +367,64 @@ export async function openStar(st: Star, onOpened?: () => void) {
       });
     }
 
-    $('[data-react]', content).addEventListener('click', (e) => {
+    const LIKED_KEY = 'gokyuzu.likedStars.v1';
+    const readLiked = (): Set<string> => {
+      try {
+        const raw = localStorage.getItem(LIKED_KEY);
+        return new Set<string>(raw ? (JSON.parse(raw) as string[]) : []);
+      } catch {
+        return new Set<string>();
+      }
+    };
+    const saveLiked = (set: Set<string>) => {
+      try {
+        localStorage.setItem(LIKED_KEY, JSON.stringify([...set].slice(-200)));
+      } catch {
+        // ignore storage quota errors
+      }
+    };
+
+    const reactBtn = $('[data-react]', content);
+    const likedSet = readLiked();
+    if (likedSet.has(st.id)) {
+      reactBtn.classList.add('on');
+      reactBtn.innerHTML = `${I.heartFill(18)}<span>Kalp bıraktın</span>`;
+    }
+
+    reactBtn.addEventListener('click', (e) => {
       const b = e.currentTarget as HTMLElement;
       const on = b.classList.toggle('on');
       b.innerHTML = `${on ? I.heartFill(18) : I.heart(18)}<span>${on ? 'Kalp bıraktın' : 'Kalp bırak'}</span>`;
+      const cur = readLiked();
+      if (on) cur.add(st.id);
+      else cur.delete(st.id);
+      saveLiked(cur);
       if (on) {
-        b.firstElementChild!.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], {
+        b.firstElementChild!.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], {
           duration: 420,
           easing: 'cubic-bezier(.3,1.4,.5,1)',
         });
-        core.onSendHeart();
+        const r = b.getBoundingClientRect();
+        const root = document.getElementById('app') || document.body;
+        const rr = root.getBoundingClientRect();
+        for (let i = 0; i < 5; i++) {
+          const sp = h(`<span class="star-like-spark">${I.heartFill(14 + (i % 2) * 4)}</span>`);
+          sp.style.left = `${r.left - rr.left + r.width * 0.5 + (i - 2) * 10}px`;
+          sp.style.top = `${r.top - rr.top + 4}px`;
+          root.appendChild(sp);
+          const dx = (i - 2) * 18 + (Math.random() - 0.5) * 10;
+          const dy = -58 - Math.random() * 44;
+          sp.animate(
+            [
+              { opacity: 0, transform: 'translate(-50%, 0) scale(.5)' },
+              { opacity: 1, transform: `translate(calc(-50% + ${dx * 0.45}px), ${dy * 0.45}px) scale(1.15)`, offset: 0.3 },
+              { opacity: 0, transform: `translate(calc(-50% + ${dx}px), ${dy}px) scale(.75)` },
+            ],
+            { duration: 760 + i * 70, easing: 'cubic-bezier(.22,.8,.28,1)', fill: 'forwards' },
+          ).finished.then(() => sp.remove());
+        }
+        core.onLikeStar(st.id, st.kind);
+        toast(`${fromP.name} yıldızını beğendiğini görecek`, I.heartFill(14), 2200);
       }
     });
   }

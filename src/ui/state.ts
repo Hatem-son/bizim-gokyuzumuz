@@ -35,7 +35,7 @@ export const toDbWho = (w: Who): DbWho => (w === 'ham' ? 'hamham' : 'beto');
 export const toUiWho = (w: string | null | undefined): Who => (w === 'beto' ? 'beto' : 'ham');
 
 export const PEOPLE = {
-  ham: { name: 'Ham ham', to: "Ham ham'a", from: "Ham ham'dan", of: "Ham ham'ın", color: '#9db6ff', sign: 'cancer', signName: 'Yengeç' },
+  ham: { name: 'Huu huu', to: "Huu huu'ya", from: "Huu huu'dan", of: "Huu huu'nun", color: '#9db6ff', sign: 'cancer', signName: 'Yengeç' },
   beto: { name: 'Beto', to: "Beto'ya", from: "Beto'dan", of: "Beto'nun", color: '#ff8db5', sign: 'capricorn', signName: 'Oğlak' },
 } as const;
 

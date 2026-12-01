@@ -24,7 +24,18 @@ import { Wind } from './wind';
 import { core } from './core';
 import { initUI, $, $$, h, toast, sleep, clearPageStack, closeIsland, island } from './ui';
 import { state, PEOPLE, Star, Kind, setMe, toUiWho, toDbWho } from './state';
-import { buildHome, buildForeground, placeForeground, showLive, sendHeart, partnerOnline } from './home';
+import {
+  buildHome,
+  buildForeground,
+  placeForeground,
+  syncHomeSeaBottles,
+  showLive,
+  showStarLikedBanner,
+  sendHeart,
+  partnerOnline,
+} from './home';
+import { triggerStarLikePush } from '../lib/push';
+import { fetchDiaryJar, type DiaryEntryMeta } from '../lib/diary';
 import { openCompose, freeSpot, recordDailyStarSent } from './compose';
 import { openBoard, openWatch, renderDrawing, Stroke, DrawLivePacket } from './draw';
 import { encodeDrawingBytes, decodeDrawingBytes } from '../lib/drawCodec';
@@ -254,7 +265,7 @@ const plane = new Plane({
   messages: () =>
     state.me === 'ham'
       ? ['Beto, seni çok özledim', '9 Ocak yakında', 'Gökyüzümüz seninle güzel', 'Seni seviyorum Betooo', 'Aklımdasın hep güzelim']
-      : ['Ham ham, seni çok özledim', '9 Ocak yakında', 'Aklımdasın hep', 'Seni seviyorum Ham hammm', 'Gökyüzümüz seninle güzel'],
+      : ['Huu huu, seni çok özledim', '9 Ocak yakında', 'Aklımdasın hep', 'Seni seviyorum Huu huu', 'Gökyüzümüz seninle güzel'],
   daylight: () => engine.sky.current.daylight,
   wind: () => engine.weather.wind,
   onTap: (t) => toast(t, I.heart(14)),
@@ -447,6 +458,11 @@ const pairRealtime = new PairRealtime({
     sendHeart(true);
     toast(`${PEOPLE[state.partner].name} sana bir kalp gönderdi · sen de mumuna dokun`, I.heartFill(14), 3400);
   },
+  onPartnerStarLike: (starId, kind) => {
+    if (!inHome) return;
+    partnerOnline(true);
+    showStarLikedBanner(starId, kind);
+  },
 });
 pairRealtime.onCollabFin = (strokes, sid, collab) => landDrawing(strokes, sid, collab);
 pairRealtime.onDrawPacket((pkt) => {
@@ -495,9 +511,12 @@ function computeStarScreenPos(
   return { x, y };
 }
 
+let cachedJarEntries: DiaryEntryMeta[] = [];
+
 function rebuildFg() {
   fg?.remove();
   fg = buildForeground(P, H, beach.shoreY, X0);
+  syncHomeSeaBottles(fg, cachedJarEntries);
   $('#fgWrap').innerHTML = '';
   $('#fgWrap').appendChild(fg);
   wind.attach(fg);
@@ -559,6 +578,25 @@ Object.assign(core, {
     landedDrawIds.add(sessionToStarUuid(sidOrStarId));
   },
   onSendHeart: () => pairRealtime.sendHeart(),
+  onLikeStar: (starId: string, kind: string) => {
+    pairRealtime.sendStarLike(starId, kind);
+    void triggerStarLikePush(kind);
+  },
+  refreshSeaBottles: (entries?: DiaryEntryMeta[]) => {
+    if (entries) {
+      cachedJarEntries = entries;
+      syncHomeSeaBottles(fg, cachedJarEntries);
+      if (fg) placeForeground(fg, geom, core.scrollX);
+      return;
+    }
+    void fetchDiaryJar()
+      .then((res) => {
+        cachedJarEntries = res.entries;
+        syncHomeSeaBottles(fg, cachedJarEntries);
+        if (fg) placeForeground(fg, geom, core.scrollX);
+      })
+      .catch(() => undefined);
+  },
   onOutboxChange: () => void syncOfflineAndOutbox(),
   setMyLiveActivity: (act: 'writing' | 'sending' | 'drawing' | 'photo' | 'voice' | 'idle') =>
     pairRealtime.setMyActivity(act),
@@ -706,6 +744,7 @@ engine.add((now, dt, s) => {
   if (starsShown) {
     const srvNow = getServerNowMs();
     const exposure = sky.intro.stars[0] ?? 1;
+    let hasUnreadVisible = false;
     for (const t of state.stars) {
       if (!t.visible) continue;
       const pos = computeStarScreenPos(t, sx, moonPos);
@@ -713,6 +752,7 @@ engine.add((now, dt, s) => {
       const altDeg = (HORIZON - pos.y) / geom.pxPerDeg;
       const ext = clamp(altDeg / 14) * 0.72 + 0.28;
       const unread = t.from === state.partner && !t.opened && !(t.unlockAt && t.unlockAt > srvNow);
+      if (unread) hasUnreadVisible = true;
       drawUserStar(starsCtx, pos.x, pos.y, t.id, now, {
         tint: PEOPLE[t.from].color,
         daylight: s.daylight,
@@ -723,6 +763,7 @@ engine.add((now, dt, s) => {
         exposure,
       });
     }
+    if (hasUnreadVisible && !reduceMotion) engine.busy(200);
   }
 
   if (ocean.frame(now, sx, s.daylight, reduceMotion)) engine.busy(200);
@@ -1094,6 +1135,7 @@ async function enterHome(preloaded = false, fadeDelay = 150) {
   starsShown = true;
   for (const t of state.stars) t.visible = true; // yıldızlar hazır yerinde
   core.refreshHome();
+  core.refreshSeaBottles();
   ensureRealtimeStarted();
   void syncOfflineAndOutbox();
   void lazyPages().then((m) => m.warmStarsInBackground(state.stars));

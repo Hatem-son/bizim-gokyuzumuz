@@ -3,10 +3,10 @@ import type { PersonMeta, Who } from '../types';
 export const PEOPLE: Record<Who, PersonMeta> = {
   hamham: {
     who: 'hamham',
-    name: 'Ham ham',
-    dat: "Ham ham'a",
-    abl: "Ham ham'dan",
-    gen: "Ham ham'ın",
+    name: 'Huu huu',
+    dat: "Huu huu'ya",
+    abl: "Huu huu'dan",
+    gen: "Huu huu'nun",
     color: 'blue',
     sign: '♋︎',
     zodiacLabel: 'YENGEÇ',
@@ -42,7 +42,7 @@ export const CONSTELLATIONS: ConstellationSpec[] = [
     id: 'cancer',
     who: 'hamham',
     cls: 'blue',
-    label: 'YENGEÇ · HAM HAM',
+    label: 'YENGEÇ · HUU HUU',
     glyph: '♋︎',
     stars: [
       [52, 6, 2.2],

@@ -90,7 +90,7 @@ export function translateAuthError(message: string, status?: number): string {
     return 'E-posta adresi henüz doğrulanmamış.';
   }
   if (lower.includes('signups not allowed') || lower.includes('signup')) {
-    return 'Bu gökyüzü sadece Ham ham ve Beto için açık.';
+    return 'Bu gökyüzü sadece Huu huu ve Beto için açık.';
   }
   if (lower.includes('rate limit') || lower.includes('too many requests')) {
     return 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.';
@@ -201,7 +201,7 @@ export async function signInWithPassword(
       error:
         expectedWho === 'hamham'
           ? 'Bu hesap Beto hesabı. Geri dönüp Beto kartını seç veya kendi hesabınla gir.'
-          : 'Bu hesap Ham ham hesabı. Geri dönüp Ham ham kartını seç veya kendi hesabınla gir.',
+          : 'Bu hesap Huu huu hesabı. Geri dönüp Huu huu kartını seç veya kendi hesabınla gir.',
     };
   }
 
