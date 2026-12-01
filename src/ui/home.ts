@@ -71,38 +71,83 @@ export function buildHome(): HTMLElement {
   return el;
 }
 
-/** Kumsal ön planı: palmiyeler + mumlar + denizde yüzen 2 kişisel şişe + kuma saplanmış dolu şişeler. */
-export type FgItem = { el: HTMLElement; wx: number; w: number; shown: boolean; isBottle?: boolean };
+/** Kumsal ön planı: palmiyeler + mumlar + panoramik denizde sağa-sola süzülen 2 kişisel şişe + kuma saplanmış dolu şişeler. */
+export type FgDrift = { ampX: number; speed: number; phase: number; ampY: number; baseTilt: number };
+export type FgItem = { el: HTMLElement; wx: number; w: number; shown: boolean; isBottle?: boolean; drift?: FgDrift };
 type FgHost = HTMLElement & { _items?: FgItem[]; _seaMeta?: { shoreY: number; x0: number } };
 
-function miniGlassBottleSVG(style: BottleStyle, owner: 'hamham' | 'beto', planted = false): string {
-  const fill =
-    style === 'emerald'
-      ? 'rgba(84, 198, 158, 0.42)'
-      : style === 'shell'
-        ? 'rgba(170, 226, 246, 0.38)'
-        : owner === 'beto'
-          ? 'rgba(255, 206, 228, 0.36)'
-          : 'rgba(202, 234, 255, 0.36)';
-  const stroke =
-    style === 'emerald'
-      ? 'rgba(164, 238, 208, 0.72)'
-      : owner === 'beto'
-        ? 'rgba(255, 214, 232, 0.72)'
-        : 'rgba(220, 242, 255, 0.74)';
+function miniScrollColor(paper: DiaryEntryMeta['paperStyle']) {
+  if (paper === 'straw') return { fill: '#ecc87e', stroke: '#8f6224', rim: '#fae6b8', star: false };
+  if (paper === 'night') return { fill: '#1b316b', stroke: '#f0ca7a', rim: '#3251a1', star: true };
+  return { fill: '#fff8fa', stroke: '#c58fa4', rim: '#ffffff', star: false };
+}
+
+function miniGlassBottleSVG(
+  style: BottleStyle,
+  owner: 'hamham' | 'beto',
+  bottleEntries: DiaryEntryMeta[],
+  planted = false,
+): string {
+  const isShell = style === 'shell';
+  const fill = isShell
+    ? 'rgba(176, 228, 248, 0.34)'
+    : owner === 'beto'
+      ? 'rgba(255, 212, 232, 0.30)'
+      : 'rgba(208, 236, 255, 0.32)';
+  const stroke = isShell
+    ? 'rgba(222, 246, 255, 0.78)'
+    : owner === 'beto'
+      ? 'rgba(255, 218, 236, 0.76)'
+      : 'rgba(225, 244, 255, 0.78)';
   const ribbon = owner === 'beto' ? '#ff84b0' : '#7ea8ff';
-  const rot = planted ? 0 : owner === 'beto' ? -18 : 22;
-  return `<svg class="sb-svg" viewBox="0 0 48 54" width="44" height="49" aria-hidden="true">
-    <g transform="rotate(${rot} 24 27)">
-      <rect x="20.5" y="4" width="7" height="6" rx="1.6" fill="#c99b6b" stroke="#6f4b2a" stroke-width="0.8"/>
-      <path d="M19.5 10h9l5 7.5v19a5 5 0 0 1-5 5h-9a5 5 0 0 1-5-5v-19L19.5 10Z" fill="${fill}" stroke="${stroke}" stroke-width="1.35"/>
-      <path d="M19 13.5 Q24 15.6 29 13.5" fill="none" stroke="${ribbon}" stroke-width="2.1" stroke-linecap="round"/>
-      ${
-        style === 'shell'
-          ? `<path d="M24 19 c-3 0 -4.5 2.5 -3.5 4.8 L24 24.5 L27.5 23.8 C28.5 21.5 27 19 24 19 Z" fill="#ffd9c8" opacity=".88"/>`
-          : ''
-      }
-      <path d="M17.5 20v14" stroke="rgba(255,255,255,0.48)" stroke-width="1.3" stroke-linecap="round"/>
+  const seal = owner === 'beto' ? '#c84b76' : '#3f6ad4';
+
+  // Şişenin içindeki kağıt ruloları: her anının kendi kağıt türüne (straw / sea / night) göre renklendirilir
+  const visiblePapers = bottleEntries.slice(0, 5);
+  const slotCoords: [number, number, number][] = [
+    [22, 34, -14],
+    [29, 34, 13],
+    [25.5, 32, -3],
+    [19.5, 35, -22],
+    [31.5, 35, 20],
+  ];
+  const innerRolls = visiblePapers
+    .map((e, i) => {
+      const [rx, ry, rdeg] = slotCoords[i % slotCoords.length];
+      const sc = miniScrollColor(e.paperStyle);
+      return `<g transform="translate(${rx} ${ry}) rotate(${rdeg})">
+        <rect x="-2.6" y="-8.5" width="5.2" height="15.5" rx="2" fill="${sc.fill}" stroke="${sc.stroke}" stroke-width="0.65"/>
+        <ellipse cx="0" cy="-7.4" rx="2" ry="0.7" fill="${sc.rim}" opacity=".9"/>
+        ${sc.star ? `<circle cx="-0.6" cy="-3.5" r="0.55" fill="#ffe5a3"/><circle cx="0.9" cy="3.2" r="0.55" fill="#ffe5a3"/>` : ''}
+        <line x1="-2.5" y1="-0.8" x2="2.5" y2="-0.8" stroke="${ribbon}" stroke-width="1.35"/>
+        <circle cx="0" cy="-0.8" r="1.25" fill="${seal}"/>
+      </g>`;
+    })
+    .join('');
+
+  const crystalFacets = !isShell
+    ? `<path d="M21 24 L20 44 M26 22 V46 M31 24 L32 44" stroke="rgba(255,255,255,0.22)" stroke-width="0.7" stroke-dasharray="1.6 2.2"/>`
+    : '';
+  const shellDecor = isShell
+    ? `<g transform="translate(26, 20.5)">
+        <circle cx="-5.5" cy="0.5" r="1.15" fill="#fff8f0" opacity=".92"/>
+        <circle cx="5.5" cy="0.5" r="1.15" fill="#fff8f0" opacity=".92"/>
+        <path d="M0 -1.5 C-3.2 -1.5 -4.6 1.2 -3.4 3.6 L0 4.4 L3.4 3.6 C4.6 1.2 3.2 -1.5 0 -1.5 Z" fill="#ffd9c8" stroke="#d5947d" stroke-width="0.65"/>
+      </g>`
+    : '';
+
+  const rot = planted ? 0 : owner === 'beto' ? -14 : 16;
+  return `<svg class="sb-svg" viewBox="0 0 52 58" width="52" height="58" aria-hidden="true">
+    <g transform="rotate(${rot} 26 30)">
+      <rect x="22" y="3.5" width="8" height="6.8" rx="1.8" fill="#c99b6b" stroke="#6f4b2a" stroke-width="0.85"/>
+      <path d="M21 10.2 H31 V14.5 C31 18.2 37.5 21 38 27 V45 C38 49.5 34.5 52 30 52 H22 C17.5 52 14 49.5 14 45 V27 C14.5 21 21 18.2 21 14.5 Z"
+            fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>
+      ${crystalFacets}
+      ${innerRolls}
+      <path d="M20.2 14.2 Q26 16.5 31.8 14.2" fill="none" stroke="${ribbon}" stroke-width="2.1" stroke-linecap="round"/>
+      ${shellDecor}
+      <path d="M17.5 27 V43.5 C17.5 46 18.8 47.6 20.6 48.2" fill="none" stroke="rgba(255,255,255,0.48)" stroke-width="1.45" stroke-linecap="round"/>
+      <path d="M34.5 27.5 V42" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.05" stroke-linecap="round"/>
     </g>
   </svg>`;
 }
@@ -114,7 +159,6 @@ export function syncHomeSeaBottles(fgEl: HTMLElement | null, entries: DiaryEntry
   const meta = host._seaMeta;
   if (!items || !meta) return;
 
-  // Eski şişe öğelerini temizle
   for (let i = items.length - 1; i >= 0; i--) {
     if (items[i].isBottle) {
       items[i].el.remove();
@@ -126,44 +170,48 @@ export function syncHomeSeaBottles(fgEl: HTMLElement | null, entries: DiaryEntry
   const pref = getSavedAtelierStyle();
   const { floating, planted } = partitionPersonalBottles(entries, pref.bottle);
 
-  const addBottle = (wx: number, top: number, html: string) => {
+  const addBottle = (wx: number, top: number, html: string, drift?: FgDrift) => {
     const wrap = h(
-      `<div class="fgi" style="position:absolute;left:0;top:${top}px;width:58px;will-change:transform"><div style="will-change:transform">${html}</div></div>`,
+      `<div class="fgi" style="position:absolute;left:0;top:${top}px;width:62px;will-change:transform"><div style="will-change:transform">${html}</div></div>`,
     );
     wrap.querySelector('.sea-bottle')?.addEventListener('click', (e) => {
       e.stopPropagation();
       core.openJar();
     });
     fgEl.appendChild(wrap);
-    items.push({ el: wrap, wx, w: 58, shown: true, isBottle: true });
+    items.push({ el: wrap, wx, w: 62, shown: true, isBottle: true, drift });
   };
 
-  // 1) Denizde yan yana bağımsız akıntılarla sağa-sola süzülen 2 kişisel cam şişe (Huu huu + Beto)
+  // 1) Panoramik denizde sadece mumların yanında değil, soldan sağa geniş akıntılarla süzülen 2 kişisel cam şişe
   floating.forEach((b, idx) => {
-    const wx = idx === 0 ? x0 - 48 : x0 + 62;
-    const top = idx === 0 ? shoreY - 46 : shoreY - 36;
-    const driftCls = idx === 0 ? 'drift-a' : 'drift-b';
+    const wx = idx === 0 ? x0 - 245 : x0 + 235;
+    const top = idx === 0 ? shoreY - 52 : shoreY - 42;
+    const drift: FgDrift =
+      idx === 0
+        ? { ampX: 138, speed: 0.24, phase: 0.4, ampY: 4.5, baseTilt: 6 }
+        : { ampX: 146, speed: 0.21, phase: 2.85, ampY: 4.5, baseTilt: -5 };
     const ownerName = b.owner === 'beto' ? PEOPLE.beto.name : PEOPLE.ham.name;
     addBottle(
       wx,
       top,
-      `<button type="button" class="sea-bottle floating ${driftCls} owner-${b.owner}" aria-label="${ownerName} anı şişesi">
+      `<button type="button" class="sea-bottle floating owner-${b.owner}" aria-label="${ownerName} anı şişesi">
         <span class="sb-ripple"></span>
-        ${miniGlassBottleSVG(b.style, b.owner, false)}
+        ${miniGlassBottleSVG(b.style, b.owner, b.entries, false)}
       </button>`,
+      drift,
     );
   });
 
-  // 2) Dolan cam şişeler (10 anı) kumsala eğik şekilde saplanır ve çoğalır
+  // 2) Dolan 10'luk cam şişeler panoramik kumsalın sağ ve sol kıyılarında kuma saplanmış hâlde çoğalır
   const sandSlots: [number, number, number][] = [
-    [-112, 26, -17],
-    [118, 30, 15],
-    [-176, 40, -13],
-    [182, 42, 18],
-    [-58, 48, 12],
-    [54, 46, -14],
-    [-238, 34, -16],
-    [244, 36, 14],
+    [-290, 26, -16],
+    [285, 28, 15],
+    [-465, 36, -13],
+    [455, 38, 17],
+    [-125, 42, 12],
+    [135, 40, -14],
+    [-640, 32, -16],
+    [630, 34, 14],
   ];
   planted.slice(0, sandSlots.length).forEach((pb, i) => {
     const [dx, dy, tilt] = sandSlots[i];
@@ -172,7 +220,7 @@ export function syncHomeSeaBottles(fgEl: HTMLElement | null, entries: DiaryEntry
       x0 + dx,
       shoreY + dy,
       `<button type="button" class="sea-bottle planted owner-${pb.owner}" style="--pt:${tilt}deg" aria-label="${ownerName} dolu şişesi">
-        <span class="sb-planted-wrap">${miniGlassBottleSVG(pb.style, pb.owner, true)}</span>
+        <span class="sb-planted-wrap">${miniGlassBottleSVG(pb.style, pb.owner, pb.entries, true)}</span>
         <span class="sb-sand-mound"></span>
       </button>`,
     );
@@ -247,17 +295,32 @@ export function buildForeground(P: number, H: number, shoreY: number, x0: number
   return fg;
 }
 
-/** Her karede: her öğeyi ekrana en yakın kopyasına yerleştir. */
-export function placeForeground(fg: HTMLElement, g: { W: number; panoW: number }, scrollX: number) {
+/** Her karede: her öğeyi ekrana en yakın kopyasına yerleştir; yüzen şişeler akıntıyla sağa-sola süzülür. */
+export function placeForeground(fg: HTMLElement, g: { W: number; panoW: number }, scrollX: number, nowMs = performance.now()) {
   const P = g.panoW;
   const items = (fg as HTMLElement & { _items?: FgItem[] })._items;
   if (!items) return;
+  const t = nowMs * 0.001;
   for (const it of items) {
-    const cx = it.wx + it.w / 2 - scrollX;
+    let wx = it.wx;
+    let bobY = 0;
+    let tilt = 0;
+    if (it.drift) {
+      const d = it.drift;
+      const ph = t * d.speed + d.phase;
+      wx += Math.sin(ph) * d.ampX + Math.sin(ph * 0.47 + d.phase) * (d.ampX * 0.28);
+      bobY = Math.sin(t * 1.4 + d.phase) * d.ampY;
+      tilt = d.baseTilt + Math.cos(ph) * 6.5 + Math.sin(t * 1.25 + d.phase) * 3.2;
+    }
+    const cx = wx + it.w / 2 - scrollX;
     const x = cx - P * Math.round((cx - g.W / 2) / P) - it.w / 2;
     const on = x > -it.w - 60 && x < g.W + 60;
     if (on !== it.shown) { it.el.style.display = on ? '' : 'none'; it.shown = on; }
-    if (on) it.el.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+    if (on) {
+      it.el.style.transform = it.drift
+        ? `translate3d(${x.toFixed(1)}px,${bobY.toFixed(1)}px,0) rotate(${tilt.toFixed(2)}deg)`
+        : `translate3d(${x.toFixed(1)}px,0,0)`;
+    }
   }
 }
 

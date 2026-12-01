@@ -15,12 +15,11 @@ import {
   deleteMyDiaryEntry,
   getSavedAtelierStyle,
   saveAtelierStyle,
-  partitionPersonalBottles,
+  normalizeBottleStyle,
   MOOD_CATEGORIES,
   MEMORY_MOODS,
   MOOD_BY_ID,
   type DiaryEntryMeta,
-  type PersonalBottle,
   type BottleStyle,
   type PaperStyle,
   type MoodTone,
@@ -29,7 +28,6 @@ import {
 } from '../lib/diary';
 
 const BOTTLE_STYLES: { id: BottleStyle; name: string; sub: string }[] = [
-  { id: 'emerald', name: 'Eski Yeşil Cam', sub: 'Antika deniz şişesi' },
   { id: 'crystal', name: 'Şeffaf Kristal', sub: 'Ay ışığı yansımalı' },
   { id: 'shell', name: 'Deniz Kabuklu', sub: 'İnci & kabuk süslü' },
 ];
@@ -41,7 +39,7 @@ const PAPER_STYLES: { id: PaperStyle; name: string; sub: string }[] = [
 ];
 
 const BOTTLE_SHORT_NAMES: Record<BottleStyle, string> = {
-  emerald: 'Eski Yeşil Cam',
+  emerald: 'Şeffaf Kristal',
   crystal: 'Şeffaf Kristal',
   shell: 'Deniz Kabuklu',
 };
@@ -330,7 +328,6 @@ export function openDiaryJar(): void {
   const isBeto = state.me === 'beto';
   const pa = PEOPLE[state.partner];
   let tab: 'mine' | 'partner' = 'mine';
-  let castingOwner: 'hamham' | 'beto' | null = null;
   let pref = getSavedAtelierStyle();
 
   const el = h(`<div class="screen page jar-page">
@@ -340,17 +337,7 @@ export function openDiaryJar(): void {
       <span class="grow"></span>
     </div>
 
-    <div class="bottle-ocean" data-ocean>
-      <div class="ocean-moon-glow"></div>
-      <div class="jar-motes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-      <canvas class="ocean-cv back" data-cv-back></canvas>
-      <div class="bottles-stage" data-bottles-stage></div>
-      <canvas class="ocean-cv front" data-cv-front></canvas>
-      <div class="ocean-sand-strip hide" data-sand-strip></div>
-      <div class="sea-splash-layer" data-sparks></div>
-    </div>
-
-    <div class="jar-cta-row">
+    <div class="jar-cta-row" style="margin-top:8px">
       <button type="button" class="btn btn-primary btn-block jar-write-btn" data-write>
         ${isBeto ? `<span class="rb">${raspberry(13)}</span>` : I.pen(17)}<span>Anı bırak</span>
       </button>
@@ -361,25 +348,8 @@ export function openDiaryJar(): void {
   </div>`);
 
   pushPage(el, core.homeEl);
-  const oceanEl = $('[data-ocean]', el);
-  const cvBack = $<HTMLCanvasElement>('[data-cv-back]', el);
-  const cvFront = $<HTMLCanvasElement>('[data-cv-front]', el);
-  const stageActorsEl = $('[data-bottles-stage]', el);
-  const sandStripEl = $('[data-sand-strip]', el);
-  const sparksEl = $('[data-sparks]', el);
   const writeBtn = $<HTMLButtonElement>('[data-write]', el);
   const entriesEl = $('[data-entries]', el);
-
-  type ActorNode = {
-    owner: 'hamham' | 'beto';
-    key: string;
-    actorEl: HTMLElement;
-    rippleEl: HTMLElement;
-    liveDriftX: number;
-    liveBobY: number;
-    liveScale: number;
-  };
-  let actorNodes: ActorNode[] = [];
 
   $('[data-seg-wrap]', el).appendChild(
     segment(['Benim Anılarım', pa.name], 0, (i) => {
@@ -389,196 +359,6 @@ export function openDiaryJar(): void {
   );
 
   let entries: DiaryEntryMeta[] = [];
-  let floatingBottles: [PersonalBottle, PersonalBottle] = partitionPersonalBottles([], pref.bottle).floating;
-  let plantedBottles: PersonalBottle[] = [];
-
-  let waveRaf = 0;
-  let wW = 340;
-  let wH = 294;
-  const syncCanvasSize = () => {
-    const rect = oceanEl.getBoundingClientRect();
-    if (rect.width < 20) return;
-    wW = Math.round(rect.width);
-    wH = Math.round(rect.height);
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    for (const cv of [cvBack, cvFront]) {
-      cv.width = Math.round(wW * dpr);
-      cv.height = Math.round(wH * dpr);
-      cv.getContext('2d')?.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-  };
-  requestAnimationFrame(syncCanvasSize);
-
-  const waveHeightAt = (x: number, tSec: number, layer: number): number => {
-    const base = wH * (layer === 0 ? 0.54 : layer === 1 ? 0.60 : 0.66);
-    const a1 = layer === 0 ? 5.2 : layer === 1 ? 7.6 : 8.8;
-    const a2 = layer === 0 ? 3.0 : 4.2;
-    return (
-      base +
-      Math.sin(x * 0.02 + tSec * (1.15 + layer * 0.42) + layer) * a1 +
-      Math.cos(x * 0.034 - tSec * (0.85 + layer * 0.22)) * a2
-    );
-  };
-
-  const computeOwnerPose = (slotIdx: number, tSec: number) => {
-    const lane = (slotIdx === 0 ? -1 : 1) * Math.min(86, wW * 0.225);
-    const amp = Math.min(22, wW * 0.06);
-    const spd = 0.46 + slotIdx * 0.09;
-    const ph = tSec * spd + slotIdx * 2.4;
-    const driftX = lane + Math.sin(ph) * amp + Math.sin(tSec * 0.23 + slotIdx * 1.3) * (amp * 0.28);
-    const driftVx = Math.cos(ph) * spd * amp;
-    const scale = 0.86;
-
-    const cx = wW * 0.5 + driftX;
-    const wy = waveHeightAt(cx, tSec, 1);
-    const wyNext = waveHeightAt(cx + 8, tSec, 1);
-    const slopeDeg = (Math.atan2(wyNext - wy, 8) * 180) / Math.PI;
-    const baseLean = slotIdx === 0 ? 8 : -7;
-    const tilt = baseLean + slopeDeg * 0.92 + driftVx * 0.14 + Math.sin(tSec * 1.35 + slotIdx * 1.8) * 3.2;
-    const bobY = wy - wH * 0.60;
-    return { driftX, bobY, tilt, scale };
-  };
-
-  const drawWavePoly = (
-    ctx: CanvasRenderingContext2D,
-    tSec: number,
-    layer: number,
-    topC: string,
-    botC: string,
-    crestC: string,
-  ) => {
-    const g = ctx.createLinearGradient(0, wH * 0.44, 0, wH);
-    g.addColorStop(0, topC);
-    g.addColorStop(1, botC);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    for (let x = 0; x <= wW + 10; x += 10) {
-      const y = waveHeightAt(x, tSec, layer);
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.lineTo(wW, wH);
-    ctx.lineTo(0, wH);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = crestC;
-    ctx.lineWidth = layer === 2 ? 1.5 : 1.05;
-    ctx.beginPath();
-    for (let x = 0; x <= wW + 10; x += 10) {
-      const y = waveHeightAt(x, tSec, layer);
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  };
-
-  const stepWaves = (nowMs: number) => {
-    if (!el.isConnected) return;
-    if (!document.hidden) {
-      const t = nowMs * 0.001;
-      const bCtx = cvBack.getContext('2d');
-      const fCtx = cvFront.getContext('2d');
-      if (bCtx && fCtx) {
-        bCtx.clearRect(0, 0, wW, wH);
-        fCtx.clearRect(0, 0, wW, wH);
-        if (isBeto) {
-          drawWavePoly(bCtx, t, 0, 'rgba(34, 22, 58, 0.88)', 'rgba(14, 9, 28, 0.98)', 'rgba(255, 195, 222, 0.16)');
-          drawWavePoly(bCtx, t, 1, 'rgba(46, 28, 76, 0.82)', 'rgba(18, 11, 34, 0.96)', 'rgba(255, 210, 230, 0.28)');
-          drawWavePoly(fCtx, t, 2, 'rgba(72, 40, 104, 0.44)', 'rgba(15, 10, 30, 0.84)', 'rgba(255, 225, 238, 0.40)');
-        } else {
-          drawWavePoly(bCtx, t, 0, 'rgba(13, 30, 68, 0.88)', 'rgba(6, 14, 34, 0.98)', 'rgba(150, 205, 255, 0.18)');
-          drawWavePoly(bCtx, t, 1, 'rgba(18, 46, 94, 0.82)', 'rgba(8, 18, 42, 0.96)', 'rgba(175, 228, 255, 0.28)');
-          drawWavePoly(fCtx, t, 2, 'rgba(26, 68, 126, 0.46)', 'rgba(7, 16, 38, 0.82)', 'rgba(210, 244, 255, 0.42)');
-        }
-      }
-
-      for (let i = 0; i < actorNodes.length; i++) {
-        const node = actorNodes[i];
-        const pose = computeOwnerPose(i, t);
-        node.liveDriftX = pose.driftX;
-        node.liveBobY = pose.bobY;
-        node.liveScale = pose.scale;
-        if (castingOwner === node.owner) continue;
-        node.actorEl.style.transform = `translate3d(${pose.driftX.toFixed(1)}px, ${pose.bobY.toFixed(1)}px, 0) rotate(${pose.tilt.toFixed(2)}deg) scale(${pose.scale.toFixed(3)})`;
-        const rScale = 0.88 + 0.16 * Math.sin(t * 2.2 + i * 1.5);
-        node.rippleEl.style.transform = `translate(-50%, -50%) scale(${rScale.toFixed(2)})`;
-      }
-    }
-    if (!reduced()) waveRaf = requestAnimationFrame(stepWaves);
-  };
-  waveRaf = requestAnimationFrame(stepWaves);
-
-  const renderPlantedSandBottles = () => {
-    if (!plantedBottles.length) {
-      sandStripEl.classList.add('hide');
-      sandStripEl.innerHTML = '';
-      return;
-    }
-    sandStripEl.classList.remove('hide');
-    sandStripEl.innerHTML = `<div class="sand-shore-bg"></div><div class="sand-bottles-row">${plantedBottles
-      .map((pb, idx) => {
-        const ownerName = pb.owner === 'beto' ? PEOPLE.beto.name : PEOPLE.ham.name;
-        const tilt = idx % 2 === 0 ? -15 : 14;
-        return `<button type="button" class="sand-planted-btl ${pb.owner}" style="--pt:${tilt}deg" data-pbtl="${pb.key}" aria-label="${ownerName} dolu şişe">
-          <div class="spb-glass">
-            ${seaBottleSVG(pb.style, pb.owner === 'beto', 52, 76)}
-            ${seaBottleSheenSVG(52, 76)}
-          </div>
-          <span class="spb-mound"></span>
-        </button>`;
-      })
-      .join('')}</div>`;
-
-    $$('[data-pbtl]', sandStripEl).forEach((btn) =>
-      btn.addEventListener('click', () => {
-        const key = (btn as HTMLElement).dataset.pbtl;
-        const pb = plantedBottles.find((x) => x.key === key);
-        if (!pb) return;
-        const ownerOf = pb.owner === 'beto' ? PEOPLE.beto.of : PEOPLE.ham.of;
-        toast(`${ownerOf} dolan #${pb.index} şişesi · Kumsalda saklı`, I.jar(14), 2600);
-      }),
-    );
-  };
-
-  const renderSeaBottles = () => {
-    stageActorsEl.innerHTML = '';
-    actorNodes = [];
-    const nowSec = performance.now() * 0.001;
-
-    // 2 ayrı kişisel şişe: solda Huu huu'nun cam şişesi, sağda Beto'nun cam şişesi
-    floatingBottles.forEach((btl, slotIdx) => {
-      const ownerIsBeto = btl.owner === 'beto';
-      const ownerName = ownerIsBeto ? PEOPLE.beto.name : PEOPLE.ham.name;
-      const nodeEl = h(`<div class="bottle-actor personal-${btl.owner}" data-bkey="${btl.key}">
-        <div class="bottle-ripple" data-ripple></div>
-        <div class="bottle-body">
-          ${seaBottleSVG(btl.style, ownerIsBeto)}
-          ${seaBottleSheenSVG()}
-        </div>
-        <div class="btl-owner-tag ${btl.owner}">${ownerName}</div>
-      </div>`);
-
-      const rippleEl = $('[data-ripple]', nodeEl);
-      const pose = computeOwnerPose(slotIdx, nowSec);
-      if (castingOwner === btl.owner) {
-        nodeEl.style.opacity = '0';
-      }
-      nodeEl.style.transform = `translate3d(${pose.driftX.toFixed(1)}px, ${pose.bobY.toFixed(1)}px, 0) rotate(${pose.tilt.toFixed(2)}deg) scale(${pose.scale.toFixed(3)})`;
-      stageActorsEl.appendChild(nodeEl);
-      actorNodes.push({
-        owner: btl.owner,
-        key: btl.key,
-        actorEl: nodeEl,
-        rippleEl,
-        liveDriftX: pose.driftX,
-        liveBobY: pose.bobY,
-        liveScale: pose.scale,
-      });
-    });
-
-    renderPlantedSandBottles();
-  };
 
   const renderList = () => {
     const list = tab === 'mine' ? entries.filter((e) => e.mine) : entries.filter((e) => !e.mine);
@@ -592,10 +372,11 @@ export function openDiaryJar(): void {
     }
 
     for (const entry of list) {
+      const bLabel = BOTTLE_SHORT_NAMES[normalizeBottleStyle(entry.bottleStyle, entry.from)];
       if (entry.mine) {
         const card = h(`<button type="button" class="v-mini press">
           <span class="v-mini-seal ${entry.from} p-${entry.paperStyle}">${I.text(15)}</span>
-          <span class="v-mini-body"><b>${fmtVintageDate(entry.entryDate)}</b><i>${BOTTLE_SHORT_NAMES[entry.bottleStyle]}</i></span>
+          <span class="v-mini-body"><b>${fmtVintageDate(entry.entryDate)}</b><i>${bLabel}</i></span>
           <span class="v-mini-chev">${I.chevron(16)}</span>
         </button>`);
         card.addEventListener('click', () => void openVintageReader(entry));
@@ -603,7 +384,7 @@ export function openDiaryJar(): void {
       } else {
         const card = h(`<div class="v-mini sealed-row">
           <span class="v-mini-seal ${entry.from} p-${entry.paperStyle}">${I.lock(14)}</span>
-          <span class="v-mini-body"><b>${fmtVintageDate(entry.entryDate)}</b><i>${BOTTLE_SHORT_NAMES[entry.bottleStyle]}</i></span>
+          <span class="v-mini-body"><b>${fmtVintageDate(entry.entryDate)}</b><i>${bLabel}</i></span>
           <span class="v-ask-pill sent">Şişede saklı</span>
         </div>`);
         entriesEl.appendChild(card);
@@ -615,10 +396,6 @@ export function openDiaryJar(): void {
     try {
       const res = await fetchDiaryJar();
       entries = res.entries;
-      const part = partitionPersonalBottles(entries, pref.bottle);
-      floatingBottles = part.floating;
-      plantedBottles = part.planted;
-      renderSeaBottles();
       renderList();
       core.refreshSeaBottles(entries);
     } catch {
@@ -634,10 +411,6 @@ export function openDiaryJar(): void {
     snippetText: string,
   ) => {
     if (reduced()) return;
-    castingOwner = who;
-    const targetNode = actorNodes.find((n) => n.owner === who);
-    if (targetNode) targetNode.actorEl.style.opacity = '0';
-
     const root = document.getElementById('app') || document.body;
     const stage = h(`<div class="cast-cinema" aria-hidden="true"></div>`);
     root.appendChild(stage);
@@ -645,7 +418,7 @@ export function openDiaryJar(): void {
     try {
       const rootRect = root.getBoundingClientRect();
       const cx = rootRect.width * 0.5;
-      const cy = rootRect.height * 0.46;
+      const cy = rootRect.height * 0.44;
 
       const startW = Math.min(320, Math.max(240, fromRect.width));
       const startH = Math.min(340, Math.max(220, fromRect.height));
@@ -740,33 +513,30 @@ export function openDiaryJar(): void {
         ).finished;
       }
 
-      const liveNode = actorNodes.find((n) => n.owner === who);
-      const landDriftX = liveNode ? liveNode.liveDriftX : 0;
-      const landScale = liveNode ? liveNode.liveScale : 0.86;
-      const oceanRect = oceanEl.getBoundingClientRect();
-      const targetX = oceanRect.left - rootRect.left + oceanRect.width * 0.5 + landDriftX;
-      const targetY = oceanRect.top - rootRect.top + oceanRect.height * 0.55;
-      const dx = targetX - cx;
-      const dy = targetY - (cy + 36);
-      sparksEl.style.transform = `translateX(${landDriftX.toFixed(1)}px)`;
+      const splashX = cx + (who === 'beto' ? 42 : -42);
+      const splashY = rootRect.height * 0.78;
+      const dx = splashX - cx;
+      const dy = splashY - (cy + 36);
 
       const hurlAnim = flyBottle.animate(
         [
           { transform: 'translate(-50%, -50%) translate3d(0, 0, 0) scale(1.08) rotate(0deg)', opacity: 1 },
           { transform: 'translate(-50%, -50%) translate3d(-24px, 34px, 0) scale(1.22) rotate(-30deg)', opacity: 1, offset: 0.24 },
-          { transform: `translate(-50%, -50%) translate3d(${dx * 0.48}px, ${dy - 148}px, 0) scale(0.86) rotate(185deg)`, opacity: 1, offset: 0.64 },
-          { transform: `translate(-50%, -50%) translate3d(${dx}px, ${dy + 18}px, 0) scale(${landScale.toFixed(2)}) rotate(373deg)`, opacity: 0.96, offset: 0.94 },
-          { transform: `translate(-50%, -50%) translate3d(${dx}px, ${dy + 26}px, 0) scale(${(landScale * 0.96).toFixed(2)}) rotate(378deg)`, opacity: 0 },
+          { transform: `translate(-50%, -50%) translate3d(${dx * 0.48}px, ${dy - 148}px, 0) scale(0.84) rotate(185deg)`, opacity: 1, offset: 0.64 },
+          { transform: `translate(-50%, -50%) translate3d(${dx}px, ${dy}px, 0) scale(0.62) rotate(373deg)`, opacity: 0.92, offset: 0.92 },
+          { transform: `translate(-50%, -50%) translate3d(${dx}px, ${dy + 20}px, 0) scale(0.45) rotate(382deg)`, opacity: 0 },
         ],
         { duration: 680, easing: 'cubic-bezier(.26,.08,.22,1)', fill: 'forwards' },
       );
 
       window.setTimeout(() => {
+        const splashAnchor = h(`<div class="sea-splash-layer" style="left:${splashX}px;top:${splashY}px"></div>`);
+        stage.appendChild(splashAnchor);
         const crown = h(`<svg class="sea-crown" viewBox="0 0 120 54" width="116" height="52">
           <path d="M12 48 Q26 16 18 8 Q36 28 46 6 Q60 30 74 5 Q84 28 102 8 Q94 18 108 48 Z"
                 fill="rgba(220,244,255,0.55)" stroke="rgba(255,255,255,0.8)" stroke-width="1.2"/>
         </svg>`);
-        sparksEl.appendChild(crown);
+        splashAnchor.appendChild(crown);
         crown.animate(
           [
             { opacity: 0, transform: 'translate(-50%, 6px) scale(0.4, 0.2)' },
@@ -774,25 +544,25 @@ export function openDiaryJar(): void {
             { opacity: 0, transform: 'translate(-50%, -6px) scale(1.35, 0.15)' },
           ],
           { duration: 540, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'forwards' },
-        ).finished.then(() => crown.remove());
+        );
 
         for (let r = 0; r < 2; r++) {
           const ring = h(`<span class="sea-ring"></span>`);
-          sparksEl.appendChild(ring);
+          splashAnchor.appendChild(ring);
           ring.animate(
             [
               { opacity: 0.85, transform: 'translate(-50%, -50%) scale(0.35)' },
               { opacity: 0, transform: 'translate(-50%, -50%) scale(2.1)' },
             ],
             { duration: 760, delay: r * 130, easing: 'ease-out', fill: 'forwards' },
-          ).finished.then(() => ring.remove());
+          );
         }
 
         for (let i = 0; i < 14; i++) {
           const drop = h(`<i class="sea-drop"></i>`);
           const spread = (i - 6.5) * 14 + (Math.random() - 0.5) * 8;
           const lift = -32 - Math.random() * 38;
-          sparksEl.appendChild(drop);
+          splashAnchor.appendChild(drop);
           drop.animate(
             [
               { opacity: 1, transform: 'translate(0, 0) scale(0.8)' },
@@ -800,33 +570,14 @@ export function openDiaryJar(): void {
               { opacity: 0, transform: `translate(${spread}px, 18px) scale(0.35)` },
             ],
             { duration: 660, easing: 'cubic-bezier(.2,.72,.28,1)', fill: 'forwards' },
-          ).finished.then(() => drop.remove());
+          );
         }
-      }, 610);
+      }, 600);
 
       await hurlAnim.finished;
-
-      const endNode = actorNodes.find((n) => n.owner === who);
-      if (endNode) {
-        endNode.actorEl.style.opacity = '1';
-        const dX = endNode.liveDriftX;
-        const s = endNode.liveScale;
-        await endNode.actorEl.animate(
-          [
-            { transform: `translate3d(${dX.toFixed(1)}px, 26px, 0) rotate(22deg) scale(${s.toFixed(3)})` },
-            { transform: `translate3d(${dX.toFixed(1)}px, -9px, 0) rotate(6deg) scale(${s.toFixed(3)})`, offset: 0.55 },
-            { transform: `translate3d(${dX.toFixed(1)}px, 0px, 0) rotate(8deg) scale(${s.toFixed(3)})` },
-          ],
-          { duration: 520, easing: 'cubic-bezier(.22,.85,.3,1)', fill: 'forwards' },
-        ).finished;
-        endNode.actorEl.getAnimations().forEach((a) => a.cancel());
-      }
+      await new Promise((r) => setTimeout(r, 420));
     } finally {
-      actorNodes.forEach((n) => {
-        n.actorEl.style.opacity = '1';
-      });
       stage.remove();
-      castingOwner = null;
     }
   };
 
@@ -1053,10 +804,6 @@ export function openDiaryJar(): void {
     $('[data-go]', body).addEventListener('click', async () => {
       pref = { bottle: chosenBottle, paper: chosenPaper };
       saveAtelierStyle(chosenBottle, chosenPaper);
-      const part = partitionPersonalBottles(entries, chosenBottle);
-      floatingBottles = part.floating;
-      plantedBottles = part.planted;
-      renderSeaBottles();
       await sh.close();
       openVintageWriter(chosenBottle, chosenPaper);
     });
@@ -1557,10 +1304,8 @@ export function openDiaryJar(): void {
   }
 
   $('[data-back]', el).addEventListener('click', () => {
-    cancelAnimationFrame(waveRaf);
     void popPage(core.homeEl);
   });
   writeBtn.addEventListener('click', () => openAtelierPicker());
-  window.addEventListener('resize', syncCanvasSize, { passive: true });
   void reload();
 }

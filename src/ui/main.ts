@@ -732,7 +732,7 @@ engine.add((now, dt, s) => {
     candles
   );
 
-  if (fg) placeForeground(fg, geom, sx);
+  if (fg) placeForeground(fg, geom, sx, now);
 
   // bulut örtüsü: yıldızlar alçak bulutların ARKASINDA kalır (katman sırası) + yoğun bulutta soluklaşır, tamamen kaybolmaz
   const so = Math.max(0.45, 1 - 0.45 * Math.max(engine.weather.cloud, engine.weather.precip)).toFixed(2);

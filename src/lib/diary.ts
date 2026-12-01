@@ -141,11 +141,21 @@ export interface DiaryEntryContent {
 
 const STYLE_PREF_KEY = 'gokyuzu.diary.stylePref.v1';
 
+export function normalizeBottleStyle(s: string | undefined, owner?: Who): BottleStyle {
+  if (s === 'shell') return 'shell';
+  if (s === 'crystal') return 'crystal';
+  return owner === 'beto' ? 'shell' : 'crystal';
+}
+
 export function getSavedAtelierStyle(): { bottle: BottleStyle; paper: PaperStyle } {
-  return store.get<{ bottle: BottleStyle; paper: PaperStyle }>(STYLE_PREF_KEY, {
-    bottle: 'emerald',
+  const saved = store.get<{ bottle: BottleStyle; paper: PaperStyle }>(STYLE_PREF_KEY, {
+    bottle: 'crystal',
     paper: 'sea',
   });
+  return {
+    bottle: normalizeBottleStyle(saved.bottle, toDbWho(state.me)),
+    paper: saved.paper === 'straw' || saved.paper === 'night' ? saved.paper : 'sea',
+  };
 }
 
 export function saveAtelierStyle(bottle: BottleStyle, paper: PaperStyle): void {
@@ -190,8 +200,8 @@ function isPaperStyle(v: string | undefined): v is PaperStyle {
 
 function defaultStylesFor(who: Who): { bottleStyle: BottleStyle; paperStyle: PaperStyle } {
   return who === 'beto'
-    ? { bottleStyle: 'crystal', paperStyle: 'sea' }
-    : { bottleStyle: 'emerald', paperStyle: 'straw' };
+    ? { bottleStyle: 'shell', paperStyle: 'sea' }
+    : { bottleStyle: 'crystal', paperStyle: 'straw' };
 }
 
 function packEntryDate(entryDate: string, bottle: BottleStyle, paper: PaperStyle): string {
@@ -468,7 +478,7 @@ export function partitionPersonalBottles(
   const buildForOwner = (owner: Who): PersonalBottle => {
     const asc = allDesc.filter((e) => e.from === owner).reverse();
     const fallback: BottleStyle =
-      owner === meDb ? myFallbackStyle : owner === 'beto' ? 'crystal' : 'emerald';
+      owner === meDb ? normalizeBottleStyle(myFallbackStyle, owner) : owner === 'beto' ? 'shell' : 'crystal';
 
     const chunks: DiaryEntryMeta[][] = [];
     for (let i = 0; i < asc.length; i += BOTTLE_PER_PERSON) {
@@ -478,7 +488,7 @@ export function partitionPersonalBottles(
     let active: PersonalBottle | null = null;
     chunks.forEach((chunk, idx) => {
       const desc = chunk.slice().reverse();
-      const style = desc[0]?.bottleStyle ?? fallback;
+      const style = normalizeBottleStyle(desc[0]?.bottleStyle, owner);
       const b: PersonalBottle = {
         key: `${owner}-${idx + 1}`,
         owner,
