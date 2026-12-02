@@ -29,7 +29,6 @@ export const embedUrl = (code: string) => `https://www.instagram.com/reel/${enco
 const CROP_TOP = 56, CROP_BOTTOM = 0;
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const rnd = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 function ago(t: number) {
   const s = Math.max(0, (Date.now() - t) / 1000);
   if (s < 60) return 'az önce';
@@ -94,6 +93,7 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
     list.innerHTML = items.map((it, i) => `
       <div role="button" tabindex="0" class="rb-tile ${it.mine ? 'mine' : 'theirs'} ${!it.mine && !it.seen ? 'new' : ''}" data-i="${i}">
         <span class="rb-tile-bg"></span>
+        ${it.mine ? `<button type="button" class="rb-del" data-del="${it.id}" aria-label="Sil">✕</button>` : ''}
         <span class="rb-tile-deco">${it.mine ? raspberry(14) : lilyBloom(30, i * 37)}</span>
         <span class="rb-play"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
         <span class="rb-who">${it.mine ? 'Senden' : o.partnerName + (isBeto ? "'dan" : "'dan")}</span>
@@ -151,7 +151,7 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
     try {
       const it = await api.send(code);
       items = [it, ...items]; render();
-      say(rnd(isBeto ? ['Gitti! Huu huu şimdi gülecek 😂', 'Gönderildi prensesim 💌', 'Uçtu gitti 🎬✨'] : ['Gitti! Beto şimdi gülecek 😂', 'Gönderildi 💌', 'Uçtu gitti 🎬✨']));
+      say('');
       input.value = ''; manual.classList.add('hide');
     } catch { say('Gönderilemedi, internete bak bir 🥺', true); }
   };
@@ -171,7 +171,22 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
   input.addEventListener('paste', () => setTimeout(() => { if (parseReel(input.value)) goManual(); }, 30));
 
   list.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { const t = (e.target as HTMLElement).closest('.rb-tile') as HTMLElement | null; if (t) { e.preventDefault(); openViewer(+t.dataset.i!); } } });
-  list.addEventListener('click', (e) => {
+  list.addEventListener('click', async (e) => {
+    const delBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-del]');
+    if (delBtn) {
+      e.stopPropagation();
+      const id = delBtn.dataset.del!;
+      delBtn.disabled = true;
+      try {
+        await api.remove(id);
+        items = items.filter((x) => x.id !== id);
+        render();
+      } catch {
+        delBtn.disabled = false;
+        say('Silinemedi, tekrar dene 🥺', true);
+      }
+      return;
+    }
     const t = (e.target as HTMLElement).closest('.rb-tile') as HTMLElement | null;
     if (!t) return;
     openViewer(+t.dataset.i!);
@@ -197,7 +212,6 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
           <span class="rv-crown">${crown(40)}</span>
           <span class="rv-bow">${bow(50)}</span>
         </div>
-        <button type="button" class="lp-b yes rv-open"><span class="lp-bi">${HEART_ICON}</span><span>Instagram'da izle</span><span class="lp-sp">✦</span></button>
         <p class="rv-hint">izleyince buraya dönebilirsin 💗</p>
       </div>
       <div class="rv-nav"><button type="button" class="rv-prev" aria-label="Önceki">︿</button><button type="button" class="rv-next" aria-label="Sonraki">﹀</button></div>`;
@@ -241,7 +255,6 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
       document.body.appendChild(a); a.click(); a.remove();
     };
     (v.querySelector('.rv-tap') as HTMLElement).addEventListener('click', openIG);
-    (v.querySelector('.rv-open') as HTMLElement).addEventListener('click', openIG);
     const next = () => { if (idx > 0) { idx--; show(1); } };     // daha yeni
     const prev = () => { if (idx < items.length - 1) { idx++; show(-1); } };
     (v.querySelector('.rv-next') as HTMLElement).addEventListener('click', prev); // aşağı ok = daha eski
