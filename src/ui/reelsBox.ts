@@ -7,14 +7,16 @@ import { lilyBloom } from './lily';
 import { raspberry } from './art';
 import { whiteHeart, crown, bow, HEART_ICON } from './lovePop';
 
-export interface ReelItem { id: string; from: string; code: string; createdAt: number; seen: boolean; mine: boolean }
+export interface ReelItem { id: string; from: string; code: string; createdAt: number; seen: boolean; mine: boolean; reactions?: Record<string, string> }
 export interface ReelsApi {
   list(): Promise<ReelItem[]>;
   send(code: string): Promise<ReelItem>;
   markSeen(id: string): Promise<void>;
   remove(id: string): Promise<void>;
+  react?(id: string, emoji: string | null): Promise<Record<string, string>>;
   subscribe?(onChange: () => void): () => void;
 }
+const REEL_EMOJIS = ['😂', '❤️', '🥹', '🔥', '😍', '😭', '💀'];
 export interface ReelsOpts { me: string; partnerName: string; myName?: string; host?: HTMLElement; onUnseenChange?: (n: number) => void }
 
 /** instagram.com/reel/CODE, /reels/CODE, /p/CODE, /tv/CODE — takip parametreleri atılır. Değilse null. */
@@ -83,10 +85,42 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
     if (!rm) msg.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 260 });
   };
 
-  const render = () => {
+  const meKey = isBeto ? 'beto' : 'hamham';
+  let initialized = false;
+  let lastIds = '';
+
+  const reactBadgesHtml = (r?: Record<string, string>) => {
+    const vals = Object.values(r || {}).filter(Boolean);
+    if (!vals.length) return '';
+    return vals.map((em) => `<span class="rb-react-pill">${em}</span>`).join('');
+  };
+
+  const patchTilesInPlace = () => {
     const unseen = items.filter((i) => !i.mine && !i.seen).length;
     o.onUnseenChange?.(unseen);
+    items.forEach((it, i) => {
+      const tile = list.querySelector<HTMLElement>(`.rb-tile[data-i="${i}"]`);
+      if (!tile) return;
+      tile.classList.toggle('new', !it.mine && !it.seen);
+      const whenEl = tile.querySelector('.rb-when');
+      if (whenEl) whenEl.textContent = `${ago(it.createdAt)}${it.mine ? (it.seen ? ' · izlendi ♡' : ' · gönderildi') : ''}`;
+      const newBadge = tile.querySelector('.rb-new');
+      if (!it.mine && !it.seen) {
+        if (!newBadge) tile.insertAdjacentHTML('beforeend', `<span class="rb-new">${whiteHeart(14)} yeni</span>`);
+      } else {
+        newBadge?.remove();
+      }
+      const reactEl = tile.querySelector('.rb-reacts');
+      if (reactEl) reactEl.innerHTML = reactBadgesHtml(it.reactions);
+    });
+  };
+
+  const render = (animate = false) => {
+    const unseen = items.filter((i) => !i.mine && !i.seen).length;
+    o.onUnseenChange?.(unseen);
+    lastIds = items.map((x) => x.id).join(',');
     if (!items.length) {
+      io?.disconnect(); live.forEach((_, t) => unmountThumb(t)); visible.clear();
       list.innerHTML = `<div class="rb-empty">${lilyBloom(70, 0, 'sway')}<p>Henüz reels yok.<br/>İlk komik videoyu sen at 💗</p></div>`;
       return;
     }
@@ -96,12 +130,13 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
         ${it.mine ? `<button type="button" class="rb-del" data-del="${it.id}" aria-label="Sil">✕</button>` : ''}
         <span class="rb-tile-deco">${it.mine ? raspberry(14) : lilyBloom(30, i * 37)}</span>
         <span class="rb-play"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
-        <span class="rb-who">${it.mine ? 'Senden' : o.partnerName + (isBeto ? "'dan" : "'dan")}</span>
+        <span class="rb-who">${it.mine ? 'Senden' : o.partnerName + "'dan"}</span>
         <span class="rb-when">${ago(it.createdAt)}${it.mine ? (it.seen ? ' · izlendi ♡' : ' · gönderildi') : ''}</span>
+        <span class="rb-reacts">${reactBadgesHtml(it.reactions)}</span>
         ${!it.mine && !it.seen ? `<span class="rb-new">${whiteHeart(14)} yeni</span>` : ''}
       </div>`).join('');
     observeTiles();
-    if (!rm) [...list.children].forEach((c, i) => (c as HTMLElement).animate([{ opacity: 0, transform: 'translateY(10px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: Math.min(i, 10) * 35, fill: 'backwards' }));
+    if (animate && !rm) [...list.children].forEach((c, i) => (c as HTMLElement).animate([{ opacity: 0, transform: 'translateY(10px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: Math.min(i, 10) * 35, fill: 'backwards' }));
   };
 
   // ---- karo önizlemeleri: reels'in KENDİ kapağı (Instagram'ın gömülü kartı, küçültülmüş ve tıklanamaz) ----
@@ -143,7 +178,23 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
     list.querySelectorAll<HTMLElement>('.rb-tile').forEach((t) => io!.observe(t));
   };
 
-  const load = async () => { try { items = (await api.list()).sort((a, b) => b.createdAt - a.createdAt); } catch { /* sessiz */ } render(); };
+  const load = async () => {
+    try {
+      const next = (await api.list()).sort((a, b) => b.createdAt - a.createdAt);
+      const nextIds = next.map((x) => x.id).join(',');
+      if (initialized && nextIds === lastIds) {
+        items = next;
+        patchTilesInPlace();
+        return;
+      }
+      const isFirst = !initialized;
+      initialized = true;
+      items = next;
+      render(isFirst);
+    } catch {
+      if (!initialized) { initialized = true; render(true); }
+    }
+  };
 
   const sendCode = async (code: string) => {
     if (items.some((i) => i.mine && i.code === code && Date.now() - i.createdAt < 6 * 3600e3)) { say('Bunu az önce göndermiştin zaten 🙈', true); return; }
@@ -170,8 +221,77 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') goManual(); });
   input.addEventListener('paste', () => setTimeout(() => { if (parseReel(input.value)) goManual(); }, 30));
 
+  let activeReactPop: HTMLElement | null = null;
+  const closeReactPop = () => { activeReactPop?.remove(); activeReactPop = null; };
+  const openReactPop = (tile: HTMLElement, idx: number) => {
+    closeReactPop();
+    const it = items[idx];
+    if (!it) return;
+    const myCur = it.reactions?.[meKey] || '';
+    const r = tile.getBoundingClientRect();
+    const pr = root.getBoundingClientRect();
+    const wrap = document.createElement('div');
+    wrap.className = 'rb-rpop-wrap';
+    wrap.innerHTML = `<div class="rb-rpop" role="menu">${REEL_EMOJIS.map(
+      (em) => `<button type="button" class="rb-re ${em === myCur ? 'on' : ''}" data-em="${em}">${em}</button>`,
+    ).join('')}</div>`;
+    root.appendChild(wrap);
+    activeReactPop = wrap;
+
+    const bar = wrap.querySelector('.rb-rpop') as HTMLElement;
+    const cx = Math.min(pr.width - 148, Math.max(148, r.left - pr.left + r.width / 2));
+    const topY = Math.max(66, r.top - pr.top - 56);
+    bar.style.left = `${cx}px`;
+    bar.style.top = `${topY}px`;
+    if (!rm) bar.animate([{ opacity: 0, transform: 'translate(-50%, 10px) scale(.86)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)' }], { duration: 220, easing: 'cubic-bezier(.2,.9,.3,1.2)', fill: 'forwards' });
+
+    wrap.addEventListener('click', (ev) => {
+      const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-em]');
+      if (!btn) { closeReactPop(); return; }
+      const picked = btn.dataset.em!;
+      const nextEmoji = picked === myCur ? null : picked;
+      const nextMap = { ...(it.reactions || {}) };
+      if (nextEmoji) nextMap[meKey] = nextEmoji;
+      else delete nextMap[meKey];
+      it.reactions = nextMap;
+      patchTilesInPlace();
+      closeReactPop();
+      api.react?.(it.id, nextEmoji).then((saved) => {
+        it.reactions = saved;
+        patchTilesInPlace();
+      }).catch(() => {});
+    });
+  };
+
+  // Basılı tutunca emoji/ifade çubuğu açılır (kaydırma hareketinde iptal olur)
+  let holdTimer = 0;
+  let holdX = 0, holdY = 0;
+  let suppressClick = false;
+  list.addEventListener('pointerdown', (e) => {
+    const tgt = e.target as HTMLElement;
+    if (tgt.closest('[data-del]')) return;
+    const tile = tgt.closest('.rb-tile') as HTMLElement | null;
+    if (!tile) return;
+    holdX = e.clientX; holdY = e.clientY;
+    clearTimeout(holdTimer);
+    holdTimer = window.setTimeout(() => {
+      suppressClick = true;
+      try { navigator.vibrate?.(12); } catch { /* sessiz */ }
+      openReactPop(tile, +tile.dataset.i!);
+    }, 380);
+  });
+  list.addEventListener('pointermove', (e) => {
+    if (!holdTimer) return;
+    if (Math.hypot(e.clientX - holdX, e.clientY - holdY) > 10) { clearTimeout(holdTimer); holdTimer = 0; }
+  }, { passive: true });
+  const clearHold = () => { clearTimeout(holdTimer); holdTimer = 0; };
+  list.addEventListener('pointerup', clearHold);
+  list.addEventListener('pointercancel', clearHold);
+  list.addEventListener('contextmenu', (e) => { if ((e.target as HTMLElement).closest('.rb-tile')) e.preventDefault(); });
+
   list.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { const t = (e.target as HTMLElement).closest('.rb-tile') as HTMLElement | null; if (t) { e.preventDefault(); openViewer(+t.dataset.i!); } } });
   list.addEventListener('click', async (e) => {
+    if (suppressClick) { suppressClick = false; return; }
     const delBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-del]');
     if (delBtn) {
       e.stopPropagation();
@@ -180,7 +300,7 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
       try {
         await api.remove(id);
         items = items.filter((x) => x.id !== id);
-        render();
+        render(false);
       } catch {
         delBtn.disabled = false;
         say('Silinemedi, tekrar dene 🥺', true);
@@ -244,7 +364,7 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
           f.animate([{ transform: `translateY(${dir * 40}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.2,.9,.3,1)' });
         } else old.remove();
       }
-      if (!it.mine && !it.seen) { it.seen = true; api.markSeen(it.id).catch(() => {}); render(); }
+      if (!it.mine && !it.seen) { it.seen = true; api.markSeen(it.id).catch(() => {}); patchTilesInPlace(); }
       (v.querySelector('.rv-prev') as HTMLElement).classList.toggle('off', idx >= items.length - 1);
       (v.querySelector('.rv-next') as HTMLElement).classList.toggle('off', idx <= 0);
     };
@@ -274,6 +394,7 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
 
   let unsub: (() => void) | undefined;
   const closeAll = () => {
+    closeReactPop(); clearHold();
     unsub?.(); io?.disconnect(); live.forEach((_, t) => unmountThumb(t));
     if (!rm) root.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(30px)' }], { duration: 260, easing: 'ease-in' }).onfinish = () => root.remove();
     else root.remove();
