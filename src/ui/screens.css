@@ -65,8 +65,11 @@
 }
 .write-wrap:focus-within { border-color: rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .07); }
 .write {
+  display: block; position: relative; z-index: 2; cursor: text;
   width: 100%; min-height: 96px; max-height: 100%; flex: 1 1 auto; resize: none; border: 0; outline: none; background: transparent;
-  padding: 0; margin: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y !important;
+  padding: 0; margin: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  -webkit-user-select: text !important; user-select: text !important;
+  touch-action: manipulation !important; pointer-events: auto !important;
   font: italic 500 20.5px/1.4 var(--serif); color: var(--text); caret-color: var(--partner);
 }
 .write::placeholder { color: var(--text-3); }

@@ -276,6 +276,9 @@ export function openCompose(initial: Kind = 'text', restored?: ComposeDraft) {
         </div></div>`);
       const ta = $<HTMLTextAreaElement>('textarea', v);
       const cntEl = $('[data-cnt]', v);
+      $('.write-wrap', v).addEventListener('click', (ev) => {
+        if (ev.target !== ta) ta.focus();
+      });
       ta.value = savedText;
       cntEl.textContent = `${ta.value.length} / 1000`;
 

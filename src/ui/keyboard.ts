@@ -40,13 +40,13 @@ export function installKeyboard() {
   .kb-lift :is(input, textarea) { scroll-margin-bottom: 24px; }`;
   document.head.appendChild(css);
 
-  // Dokunulduğu ANDA (odaklanmadan önce) kaldır: iOS alanı görünür bulur, sayfayı zıplatmaz
+  // Dokunulduğu ANDA (odaklanmadan önce) kaldır: yalnızca tam sayfa formları için.
+  // Alt sayfalarda (.sheet) touchstart'ta anlık düzen değişimi (kb-open) kutuyu parmağın altından kaçırıp iOS odağını bozabiliyor → sheet'ler focusin ile kalkar.
   let preLiftTimer = 0;
   addEventListener('touchstart', (e) => {
     const t = e.target as Element;
     if (!isField(t) || document.activeElement === t) return;
-    // Vintage anı kağıdı zaten ekranın üst-ortasında; touchstart'ta anlık düzen küçültmesi odağı kaçırmasın
-    if ((t as HTMLElement).closest('.v-sheet')) return;
+    if ((t as HTMLElement).closest('.sheet')) return;
     lift(t as HTMLElement); setKb(guess); document.documentElement.classList.add('kb-open');
     clearTimeout(preLiftTimer);
     preLiftTimer = window.setTimeout(() => {
