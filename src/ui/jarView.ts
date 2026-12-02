@@ -354,16 +354,6 @@ export function openDiaryJar(focus?: { owner: 'hamham' | 'beto'; index: number }
       <span class="grow"></span>
     </div>
 
-    <div class="jar-hero">
-      <div class="jar-hero-glow"></div>
-      <div class="jar-hero-btl">${seaBottleSVG(pref.bottle, isBeto, 66, 98)}</div>
-      <div class="jar-hero-tx">
-        <div class="jar-hero-k">Şişemizde</div>
-        <div class="jar-hero-n"><b data-cnt-all>0</b><span>anı saklı</span></div>
-        <div class="jar-hero-sub"><span data-cnt-mine>0</span> senden · <span data-cnt-pa>0</span> ${pa.name}'dan</div>
-      </div>
-    </div>
-
     <div class="jar-cta-row" style="margin-top:8px">
       <button type="button" class="btn btn-primary btn-block jar-write-btn" data-write>
         ${isBeto ? `<span class="rb">${raspberry(13)}</span>` : I.pen(17)}<span>Anı bırak</span>
@@ -394,14 +384,6 @@ export function openDiaryJar(focus?: { owner: 'hamham' | 'beto'; index: number }
     return new Date(y || 2000, (m || 1) - 1, d || 1);
   };
 
-  const updateCounts = () => {
-    if (focus) return;
-    const mine = entries.filter((e) => e.mine).length;
-    $('[data-cnt-all]', el).textContent = String(entries.length);
-    $('[data-cnt-mine]', el).textContent = String(mine);
-    $('[data-cnt-pa]', el).textContent = String(entries.length - mine);
-  };
-
   // Odaklı şişe: sahibinin anıları eskiden yeniye 10'arlı bölünür, index. parça bu şişedir
   const focusEntries = (): DiaryEntryMeta[] => {
     if (!focus) return [];
@@ -428,7 +410,6 @@ export function openDiaryJar(focus?: { owner: 'hamham' | 'beto'; index: number }
       .slice()
       .sort((a, b) => (a.entryDate < b.entryDate ? 1 : a.entryDate > b.entryDate ? -1 : 0));
     entriesEl.innerHTML = '';
-    updateCounts();
 
     if (!list.length && focus) {
       entriesEl.innerHTML = `<div class="jar-empty bp-empty"><div>${fMine ? 'Bu şişeye henüz anı bırakmadın.' : `${fName} bu şişeye henüz anı bırakmadı.`}</div></div>`;

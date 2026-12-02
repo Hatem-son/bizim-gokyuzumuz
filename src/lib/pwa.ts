@@ -34,7 +34,7 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
   });
 
   try {
-    const reg = await navigator.serviceWorker.register('/sw.js?v=77', {
+    const reg = await navigator.serviceWorker.register('/sw.js?v=78', {
       scope: '/',
       updateViaCache: 'none',
     });
