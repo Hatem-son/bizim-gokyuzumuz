@@ -1088,9 +1088,12 @@ html.kb-open .compose .lockline { display: none; }
 .mp-done-btn { height: 48px; }
 
 .v-textarea {
-  width: 100%; min-height: 120px; border: 0; outline: none; resize: none; overflow: hidden;
+  display: block; position: relative; z-index: 2;
+  width: 100%; min-height: 140px; border: 0; outline: none; resize: none; overflow: hidden;
   font: italic 500 20px/30px var(--serif); color: inherit; caret-color: #b8436b;
-  padding: 0; margin: 0; touch-action: pan-y !important;
+  background-color: transparent; padding: 0; margin: 0; cursor: text;
+  -webkit-user-select: text !important; user-select: text !important;
+  touch-action: manipulation !important; pointer-events: auto !important;
 }
 .v-textarea::placeholder { color: currentColor; opacity: .42; }
 

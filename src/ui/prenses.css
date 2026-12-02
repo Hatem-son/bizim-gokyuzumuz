@@ -18,7 +18,7 @@
 }
 
 /* ---------- cam yüzeyler → inci pembesi ---------- */
-#app[data-me="beto"] :is(.glass, .glass-strong) {
+#app[data-me="beto"] :is(.glass, .glass-strong):not(.v-sheet) {
   background: var(--pr-dots), var(--pr-pearl);
   border: 1.5px solid #fff;
   box-shadow: 0 0 0 2px rgba(255,170,205,.75), 0 10px 30px -8px rgba(200,40,110,.45), inset 0 1px 0 #fff;
@@ -59,9 +59,9 @@
 /* ---------- alt sayfa (sheet): fistolu dantel kenar ---------- */
 #app[data-me="beto"] .backdrop { background: radial-gradient(90% 60% at 50% 70%, rgba(255,140,190,.28), rgba(40,8,30,.6)); }
 #app[data-me="beto"] .sheet { overflow: visible; border-top: 0; }
-#app[data-me="beto"] .sheet::before { content: ''; position: absolute; left: 34px; right: 34px; top: -6px; height: 10px; pointer-events: none;
+#app[data-me="beto"] .sheet:not(.v-sheet)::before { content: ''; position: absolute; left: 34px; right: 34px; top: -6px; height: 10px; pointer-events: none;
   background: radial-gradient(circle at 50% 100%, #fff 0 4.6px, #ffb3cf 5px 6px, transparent 6.4px) 0 0 / 14px 10px repeat-x; }
-#app[data-me="beto"] .sheet::after { content: ''; position: absolute; right: -6px; top: -26px; width: 58px; height: 58px; background: var(--pr-lily) center / contain no-repeat; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(180,50,110,.3)); }
+#app[data-me="beto"] .sheet:not(.v-sheet)::after { content: ''; position: absolute; right: -6px; top: -26px; width: 58px; height: 58px; background: var(--pr-lily) center / contain no-repeat; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(180,50,110,.3)); }
 #app[data-me="beto"] .sheet .grab { background: var(--pr-soft); }
 #app[data-me="beto"] .sheet.kb::before, #app[data-me="beto"] .sheet.kb::after { display: none; }
 
@@ -94,8 +94,8 @@
 #app[data-me="beto"] .toggle::after { box-shadow: 0 2px 4px rgba(170,40,100,.3); }
 #app[data-me="beto"] .toggle.on { background: var(--pr-candy); box-shadow: inset 0 -2px 3px rgba(200,40,110,.3); }
 #app[data-me="beto"] .toggle.on::after { content: '♥'; color: var(--pr-pink); font: 900 13px/24px var(--sans); text-align: center; }
-#app[data-me="beto"] :is(.field input, .field textarea, .sheet textarea, .sheet input[type="text"]) { background: #fff; border-color: rgba(255,170,205,.8); color: var(--pr-ink); }
-#app[data-me="beto"] :is(.field input, .field textarea, .sheet textarea, .sheet input)::placeholder { color: rgba(200,90,140,.55); }
+#app[data-me="beto"] :is(.field input, .field textarea, .sheet textarea:not(.v-textarea), .sheet input[type="text"]) { background: #fff; border-color: rgba(255,170,205,.8); color: var(--pr-ink); }
+#app[data-me="beto"] :is(.field input, .field textarea, .sheet textarea:not(.v-textarea), .sheet input)::placeholder { color: rgba(200,90,140,.55); }
 #app[data-me="beto"] :is(.field input, .field textarea):focus { border-color: var(--pr-pink-2); box-shadow: 0 0 0 4px rgba(255,143,190,.2); background: #fff; }
 
 /* ---------- geri sayım sayfası ---------- */

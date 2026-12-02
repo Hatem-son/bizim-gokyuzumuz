@@ -1011,7 +1011,7 @@ export function openDiaryJar(): void {
         <div class="v-scroll-body" data-nodrag>
           <button type="button" class="v-mood-entry press" data-open-moods></button>
 
-          <textarea class="v-textarea" maxlength="2000" placeholder="Bugünden bir anı bırak…"></textarea>
+          <textarea class="v-textarea" rows="5" maxlength="2000" placeholder="Bugünden bir anı bırak…" autocapitalize="sentences" autocomplete="off"></textarea>
 
           <div class="v-scrap-tray hide" data-scrap></div>
         </div>
@@ -1258,6 +1258,12 @@ export function openDiaryJar(): void {
     });
 
     $('[data-close]', body).addEventListener('click', () => void sh.close());
+    $('.v-scroll-body', body).addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) ta.focus();
+    });
+    ta.addEventListener('focus', () => {
+      syncTextareaHeight();
+    });
     ta.addEventListener('input', () => {
       syncTextareaHeight();
       checkValid();

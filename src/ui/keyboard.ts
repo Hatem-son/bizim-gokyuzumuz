@@ -41,14 +41,25 @@ export function installKeyboard() {
   document.head.appendChild(css);
 
   // Dokunulduğu ANDA (odaklanmadan önce) kaldır: iOS alanı görünür bulur, sayfayı zıplatmaz
+  let preLiftTimer = 0;
   addEventListener('touchstart', (e) => {
     const t = e.target as Element;
     if (!isField(t) || document.activeElement === t) return;
+    // Vintage anı kağıdı zaten ekranın üst-ortasında; touchstart'ta anlık düzen küçültmesi odağı kaçırmasın
+    if ((t as HTMLElement).closest('.v-sheet')) return;
     lift(t as HTMLElement); setKb(guess); document.documentElement.classList.add('kb-open');
+    clearTimeout(preLiftTimer);
+    preLiftTimer = window.setTimeout(() => {
+      if (!isField(document.activeElement)) {
+        document.documentElement.classList.remove('kb-open');
+        drop();
+      }
+    }, 450);
   }, { passive: true, capture: true });
 
   addEventListener('focusin', (e) => {
     const t = e.target as Element; if (!isField(t)) return;
+    clearTimeout(preLiftTimer);
     lift(t as HTMLElement); document.documentElement.classList.add('kb-open');
     if (measure() < 40) setKb(guess);
   });
