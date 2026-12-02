@@ -1740,10 +1740,6 @@ html.kb-open .sheet.mood-sheet .mood-picker { max-height: calc(100vh - var(--kb,
   background: radial-gradient(circle, rgba(140,180,255,.35), transparent 65%); animation: jarGlow 4.5s ease-in-out infinite; }
 @keyframes jarGlow { 50% { opacity: .55; transform: scale(1.08); } }
 .jar-hero-btl { position: relative; flex: none; width: 66px; height: 98px; display: grid; place-items: center; animation: jarBob 4s ease-in-out infinite; transform-origin: 50% 90%; }
-.jar-hero-btl.jar-hero-pair { width: 92px; height: 88px; display: flex; align-items: flex-end; justify-content: center; }
-.jar-hero-pair .jhb-a { position: relative; z-index: 2; transform: translateX(6px) rotate(-6deg); }
-.jar-hero-pair .jhb-b { position: relative; z-index: 1; transform: translateX(-6px) rotate(6deg) scale(.94); opacity: .94; }
-.jar-hero-pair .btl-bow { top: 8px; transform: scale(.54); }
 @keyframes jarBob { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-5px) rotate(3deg); } }
 .jar-hero-btl .btl-charm { display: none; }
 .jar-hero-tx { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -1800,4 +1796,69 @@ html.kb-open .sheet.mood-sheet .mood-picker { max-height: calc(100vh - var(--kb,
 .jar-hero-btl::before { content: ''; position: absolute; inset: 8px -6px 0; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.22), transparent 70%); z-index: -1; }
 #app[data-me="beto"] .jar-hero-btl { filter: drop-shadow(0 6px 10px rgba(210,70,130,.35)); }
 #app[data-me="beto"] .jar-hero-btl::before { background: radial-gradient(circle, rgba(255,140,190,.45), transparent 70%); }
+
+
+
+/* ───────── HOTFIX-46 · Denizdeki şişeye dokununca: o şişenin kendi sayfası ───────── */
+#app .bottle-page { --bp-ink: #1c3566; --bp-ink2: rgba(28,53,102,.68); --bp-acc: #3f6fd1; --bp-line: rgba(90,140,230,.35); --bp-card: rgba(255,255,255,.78);
+  color: var(--bp-ink); overflow-x: hidden;
+  background: radial-gradient(120% 50% at 50% 0%, #ffffff 0%, rgba(255,255,255,0) 60%), linear-gradient(180deg, #eaf4ff 0%, #cfe4ff 55%, #b5d3fb 100%) !important; }
+#app .bottle-page.owner-beto { --bp-ink: #7a2048; --bp-ink2: rgba(122,32,72,.68); --bp-acc: #e04a86; --bp-line: rgba(255,140,190,.5);
+  background: radial-gradient(120% 50% at 50% 0%, #ffffff 0%, rgba(255,255,255,0) 60%), linear-gradient(180deg, #fff4f8 0%, #ffdcea 55%, #ffc6dd 100%) !important; }
+#app .bottle-page::before, #app .bottle-page::after { display: none !important; }
+#app .bottle-page .page-head .icon-btn { color: var(--bp-acc); background: rgba(255,255,255,.7); border: 1px solid var(--bp-line); }
+
+/* yükselen kabarcıklar */
+.bp-bubbles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.bp-bubbles i { position: absolute; bottom: -20px; width: 10px; height: 10px; border-radius: 50%; border: 1.2px solid rgba(255,255,255,.9); background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.9), rgba(255,255,255,.15) 60%); animation: bpRise 9s linear infinite; opacity: .8; }
+.bp-bubbles i:nth-child(1) { left: 8%; animation-delay: 0s; } .bp-bubbles i:nth-child(2) { left: 22%; width: 6px; height: 6px; animation-delay: -3s; animation-duration: 7s; }
+.bp-bubbles i:nth-child(3) { left: 37%; width: 14px; height: 14px; animation-delay: -6s; animation-duration: 11s; } .bp-bubbles i:nth-child(4) { left: 52%; width: 7px; height: 7px; animation-delay: -1.5s; }
+.bp-bubbles i:nth-child(5) { left: 66%; animation-delay: -4.5s; animation-duration: 10s; } .bp-bubbles i:nth-child(6) { left: 79%; width: 5px; height: 5px; animation-delay: -2s; animation-duration: 6.5s; }
+.bp-bubbles i:nth-child(7) { left: 90%; width: 12px; height: 12px; animation-delay: -7s; } .bp-bubbles i:nth-child(8) { left: 14%; width: 5px; height: 5px; animation-delay: -5s; animation-duration: 8s; }
+.bp-bubbles i:nth-child(9) { left: 60%; width: 9px; height: 9px; animation-delay: -8s; animation-duration: 12s; }
+@keyframes bpRise { 0% { transform: translate(0,0); opacity: 0; } 10% { opacity: .85; } 50% { transform: translate(8px,-50vh); } 100% { transform: translate(-6px,-105vh); opacity: 0; } }
+
+.bottle-page > *:not(.bp-bubbles) { position: relative; z-index: 1; }
+.bp-hero { display: flex; flex-direction: column; align-items: center; text-align: center; margin: -8px 0 18px; }
+.bp-btl-wrap { position: relative; width: 150px; height: 168px; display: grid; place-items: center; }
+.bp-btl { position: relative; z-index: 1; animation: bpBob 4.2s ease-in-out infinite; transform-origin: 50% 85%; filter: drop-shadow(0 12px 16px rgba(40,70,140,.28)); }
+.owner-beto .bp-btl { filter: drop-shadow(0 12px 16px rgba(200,60,120,.3)); }
+.bp-btl .btl-charm { display: none; }
+@keyframes bpBob { 0%,100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-8px) rotate(5deg); } }
+.bp-ring { position: absolute; left: 50%; bottom: 10px; width: 120px; height: 26px; margin-left: -60px; border-radius: 50%; border: 1.5px solid var(--bp-line); animation: bpRing 3.4s ease-out infinite; }
+.bp-ring.r2 { animation-delay: -1.7s; }
+@keyframes bpRing { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(1.35); opacity: 0; } }
+.bp-k { margin-top: 2px; font: 600 11px/1 var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--bp-acc); }
+.bp-title { margin-top: 6px; font: italic 600 34px/1.05 var(--serif); color: var(--bp-ink); text-shadow: 0 2px 0 rgba(255,255,255,.8); }
+.bp-meter { display: flex; gap: 6px; margin-top: 14px; }
+.bp-meter i { width: 12px; height: 18px; border-radius: 4px 4px 6px 6px; background: rgba(255,255,255,.6); border: 1.2px solid var(--bp-line); }
+.bp-meter i.on { background: linear-gradient(180deg, #fff, var(--bp-acc)); border-color: var(--bp-acc); animation: bpPop .45s cubic-bezier(.3,1.6,.5,1) both; animation-delay: var(--d); box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+@keyframes bpPop { from { transform: scale(.3); opacity: 0; } }
+.bp-sub { margin-top: 8px; font: 500 12.5px/1.35 var(--sans); color: var(--bp-ink2); }
+
+/* liste (her iki kullanıcı için aynı, sahibine göre renk) */
+#app[data-me] .bottle-page .jar-month { color: var(--bp-ink2); }
+#app[data-me] .bottle-page .jar-month::after { background: none; height: 0; border-top: 1.5px dashed var(--bp-line); }
+#app[data-me] .bottle-page .jar-card { background: var(--bp-card); border: 1.5px solid var(--bp-line); box-shadow: 0 6px 16px rgba(30,60,120,.1); color: var(--bp-ink); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#app[data-me] .bottle-page.owner-beto .jar-card { box-shadow: 0 6px 16px rgba(220,80,140,.14); }
+#app[data-me] .bottle-page .jar-card .v-mini-body b { color: var(--bp-ink); }
+#app[data-me] .bottle-page .jar-card .v-mini-body i { color: var(--bp-ink2); }
+#app[data-me] .bottle-page .jar-card .v-mini-chev { color: var(--bp-acc); }
+#app[data-me] .bottle-page .jar-day { box-shadow: 0 4px 10px rgba(0,0,0,.14), inset 0 0 0 1px rgba(255,255,255,.6); }
+#app[data-me] .bottle-page .bp-empty { background: rgba(255,255,255,.6); border: 1.5px dashed var(--bp-line); color: var(--bp-ink2); }
+#app[data-me] .bottle-page .bp-empty::before { display: none; }
+.bp-btl-wrap { width: 176px; height: 176px; margin-top: 4px; }
+.bp-btl-wrap::before { content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: 0;
+  background: radial-gradient(60% 40% at 50% 12%, rgba(190,225,255,.55), transparent 70%), radial-gradient(circle at 50% 120%, #2a5fb0, transparent 60%), linear-gradient(180deg, #17306a 0%, #0c1c44 100%);
+  box-shadow: 0 0 0 6px rgba(255,255,255,.85), 0 0 0 8px var(--bp-line), 0 18px 36px rgba(30,60,130,.35), inset 0 -18px 30px rgba(0,0,0,.35); }
+.owner-beto .bp-btl-wrap::before {
+  background: radial-gradient(60% 40% at 50% 12%, rgba(255,215,235,.6), transparent 70%), radial-gradient(circle at 50% 120%, #c2417a, transparent 60%), linear-gradient(180deg, #5c1a44 0%, #36102c 100%);
+  box-shadow: 0 0 0 6px rgba(255,255,255,.9), 0 0 0 8px var(--bp-line), 0 18px 36px rgba(200,60,120,.32), inset 0 -18px 30px rgba(0,0,0,.35); }
+.bp-btl-wrap::after { content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: 0; pointer-events: none; opacity: .5;
+  background: repeating-linear-gradient(100deg, transparent 0 18px, rgba(255,255,255,.08) 18px 26px); animation: bpRays 8s linear infinite; -webkit-mask: radial-gradient(circle at 50% 0%, #000 30%, transparent 75%); mask: radial-gradient(circle at 50% 0%, #000 30%, transparent 75%); }
+@keyframes bpRays { to { background-position: 120px 0; } }
+.bp-ring { z-index: 1; bottom: 22px; border-color: rgba(255,255,255,.35); }
+.bp-btl { z-index: 2; filter: drop-shadow(0 8px 12px rgba(0,0,0,.4)) !important; }
+.bp-btl { width: 92px; height: 136px; display: grid; place-items: center; } .bp-btl .btl-bow { transform: scale(.85); }
+.bp-k { margin-top: 20px; }
 

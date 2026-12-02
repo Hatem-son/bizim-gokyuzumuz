@@ -33,9 +33,7 @@ import {
   showLive,
   showStarLikedBanner,
   sendHeart,
-  partnerOnline,
-  dropLanterns,
-} from './home';
+  partnerOnline, dropLanterns } from './home';
 import { triggerStarLikePush } from '../lib/push';
 import { fetchDiaryJar, type DiaryEntryMeta } from '../lib/diary';
 import { openCompose, freeSpot, recordDailyStarSent } from './compose';
@@ -48,6 +46,7 @@ const lazyJar = () => import('./jarView');
 const openStar = (st: Star) => lazyPages().then((m) => m.openStar(st));
 const openArchive = () => void lazyPages().then((m) => m.openArchive());
 const openJar = () => void lazyJar().then((m) => m.openDiaryJar());
+const openBottle = (t: { owner: 'hamham' | 'beto'; index: number }) => void lazyJar().then((m) => m.openDiaryJar(t));
 const openSettings = () => void lazyPages().then((m) => m.openSettings());
 const openCountdown = () => void lazyPages().then((m) => m.openCountdown());
 setTimeout(() => void lazyPages(), 400); // hemen önceden ısıt
@@ -556,6 +555,7 @@ Object.assign(core, {
   openCompose,
   openArchive,
   openJar,
+  openBottle,
   openSettings,
   openCountdown,
   openStar: (stObj: Star) => void openStar(stObj),

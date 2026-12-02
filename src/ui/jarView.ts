@@ -19,6 +19,7 @@ import {
   MOOD_CATEGORIES,
   MEMORY_MOODS,
   MOOD_BY_ID,
+  BOTTLE_PER_PERSON,
   type DiaryEntryMeta,
   type BottleStyle,
   type PaperStyle,
@@ -313,30 +314,53 @@ function nightFirefliesHTML(count = 16): string {
   return `<div class="night-fireflies" aria-hidden="true">${flies.join('')}</div>`;
 }
 
-export function openDiaryJar(): void {
+export function openDiaryJar(focus?: { owner: 'hamham' | 'beto'; index: number }): void {
   const isBeto = state.me === 'beto';
   const pa = PEOPLE[state.partner];
   let tab: 'mine' | 'partner' = 'mine';
   let pref = getSavedAtelierStyle();
 
-  const paGen = `${pa.name}'nun`;
-  const el = h(`<div class="screen page jar-page">
+  // Denizdeki / kumdaki bir şişeye dokunulunca: sadece o şişenin anılarını gösteren ayrı sayfa
+  const fOwnerBeto = focus?.owner === 'beto';
+  const fName = focus ? (fOwnerBeto ? PEOPLE.beto.name : PEOPLE.ham.name) : '';
+  const fMine = focus ? focus.owner === toDbWho(state.me) : false;
+  const BOTTLE_HTML = focus
+    ? `<div class="screen page jar-page bottle-page owner-${focus.owner}">
+    <div class="bp-bubbles" aria-hidden="true">${'<i></i>'.repeat(9)}</div>
     <div class="page-head">
       <button type="button" class="icon-btn" data-back aria-label="Geri">${I.back()}</button>
-      <div class="title" style="font-size:32px;display:flex;align-items:center;gap:8px">Anı Şişelerimiz ${lilyBloom(26, 12)}</div>
+      <span class="grow"></span>
+    </div>
+    <div class="bp-hero">
+      <div class="bp-btl-wrap">
+        <span class="bp-ring"></span><span class="bp-ring r2"></span>
+        <div class="bp-btl">${seaBottleSVG(fMine ? pref.bottle : fOwnerBeto ? 'shell' : 'crystal', fOwnerBeto, 92, 136)}</div>
+      </div>
+      <div class="bp-k">${focus.index}. şişe</div>
+      <div class="bp-title">${fName}'nun Şişesi</div>
+      <div class="bp-meter" data-bp-meter></div>
+      <div class="bp-sub" data-bp-sub></div>
+    </div>
+    <button type="button" data-write hidden></button>
+    <div data-seg-wrap></div>
+    <div class="jar-entries bp-entries" data-entries></div>
+  </div>`
+    : '';
+
+  const el = h(BOTTLE_HTML || `<div class="screen page jar-page">
+    <div class="page-head">
+      <button type="button" class="icon-btn" data-back aria-label="Geri">${I.back()}</button>
+      <div class="title" style="font-size:34px;display:flex;align-items:center;gap:8px">Anı Şişemiz ${lilyBloom(26, 12)}</div>
       <span class="grow"></span>
     </div>
 
     <div class="jar-hero">
       <div class="jar-hero-glow"></div>
-      <div class="jar-hero-btl jar-hero-pair">
-        <span class="jhb-a">${seaBottleSVG(pref.bottle, isBeto, 52, 78)}</span>
-        <span class="jhb-b">${seaBottleSVG(pref.bottle, !isBeto, 52, 78)}</span>
-      </div>
+      <div class="jar-hero-btl">${seaBottleSVG(pref.bottle, isBeto, 66, 98)}</div>
       <div class="jar-hero-tx">
-        <div class="jar-hero-k">Şişelerimizde</div>
+        <div class="jar-hero-k">Şişemizde</div>
         <div class="jar-hero-n"><b data-cnt-all>0</b><span>anı saklı</span></div>
-        <div class="jar-hero-sub"><span data-cnt-mine>0</span> senin şişende · <span data-cnt-pa>0</span> ${paGen} şişesinde</div>
+        <div class="jar-hero-sub"><span data-cnt-mine>0</span> senden · <span data-cnt-pa>0</span> ${pa.name}'dan</div>
       </div>
     </div>
 
@@ -354,8 +378,8 @@ export function openDiaryJar(): void {
   const writeBtn = $<HTMLButtonElement>('[data-write]', el);
   const entriesEl = $('[data-entries]', el);
 
-  $('[data-seg-wrap]', el).appendChild(
-    segment(['Benim Şişem', `${paGen} Şişesi`], 0, (i) => {
+  if (!focus) $('[data-seg-wrap]', el).appendChild(
+    segment(['Benim Anılarım', pa.name], 0, (i) => {
       tab = i === 1 ? 'partner' : 'mine';
       renderList();
     }),
@@ -371,19 +395,45 @@ export function openDiaryJar(): void {
   };
 
   const updateCounts = () => {
+    if (focus) return;
     const mine = entries.filter((e) => e.mine).length;
     $('[data-cnt-all]', el).textContent = String(entries.length);
     $('[data-cnt-mine]', el).textContent = String(mine);
     $('[data-cnt-pa]', el).textContent = String(entries.length - mine);
   };
 
+  // Odaklı şişe: sahibinin anıları eskiden yeniye 10'arlı bölünür, index. parça bu şişedir
+  const focusEntries = (): DiaryEntryMeta[] => {
+    if (!focus) return [];
+    const asc = entries.filter((e) => e.from === focus.owner).slice().reverse(); // fetchDiaryJar created_at DESC → ASC (home ile aynı bölme)
+    return asc.slice((focus.index - 1) * BOTTLE_PER_PERSON, focus.index * BOTTLE_PER_PERSON);
+  };
+
+  const renderBottleHead = (n: number) => {
+    const meter = el.querySelector('[data-bp-meter]');
+    const sub = el.querySelector('[data-bp-sub]');
+    if (!meter || !sub) return;
+    meter.innerHTML = Array.from({ length: BOTTLE_PER_PERSON }, (_, i) => `<i class="${i < n ? 'on' : ''}" style="--d:${i * 60}ms"></i>`).join('');
+    sub.textContent = n >= BOTTLE_PER_PERSON
+      ? 'Bu şişe doldu, kumsalda saklı duruyor.'
+      : n === 0
+        ? 'Bu şişe henüz boş.'
+        : `${n} / ${BOTTLE_PER_PERSON} anı · dolunca kumsala saplanacak`;
+  };
+
   const renderList = () => {
-    const list = (tab === 'mine' ? entries.filter((e) => e.mine) : entries.filter((e) => !e.mine))
+    const base = focus ? focusEntries() : tab === 'mine' ? entries.filter((e) => e.mine) : entries.filter((e) => !e.mine);
+    if (focus) renderBottleHead(base.length);
+    const list = base
       .slice()
       .sort((a, b) => (a.entryDate < b.entryDate ? 1 : a.entryDate > b.entryDate ? -1 : 0));
     entriesEl.innerHTML = '';
     updateCounts();
 
+    if (!list.length && focus) {
+      entriesEl.innerHTML = `<div class="jar-empty bp-empty"><div>${fMine ? 'Bu şişeye henüz anı bırakmadın.' : `${fName} bu şişeye henüz anı bırakmadı.`}</div></div>`;
+      return;
+    }
     if (!list.length) {
       entriesEl.innerHTML = `<div class="jar-empty">
         <div class="jar-empty-btl">${seaBottleSVG(pref.bottle, tab === 'mine' ? isBeto : !isBeto, 46, 68)}</div>

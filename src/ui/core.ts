@@ -33,6 +33,7 @@ export const core = {
   openCompose: (_initial?: Kind) => {},
   openArchive: () => {},
   openJar: () => {},
+  openBottle: (_t: { owner: 'hamham' | 'beto'; index: number }) => {},
   openSettings: () => {},
   openCountdown: () => {},
   openStar: (_st: Star) => {},

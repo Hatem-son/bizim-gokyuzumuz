@@ -210,7 +210,7 @@ export function syncHomeSeaBottles(fgEl: HTMLElement | null, entries: DiaryEntry
   const pref = getSavedAtelierStyle();
   const { floating, planted } = partitionPersonalBottles(entries, pref.bottle);
 
-  const addBottle = (wx: number, top: number, html: string, drift?: FgDrift) => {
+  const addBottle = (wx: number, top: number, html: string, drift?: FgDrift, target?: { owner: 'hamham' | 'beto'; index: number }) => {
     const wrap = h(
       `<div class="fgi" style="position:absolute;left:0;top:${top}px;width:62px;will-change:transform"><div style="will-change:transform">${html}</div></div>`,
     );
@@ -218,7 +218,9 @@ export function syncHomeSeaBottles(fgEl: HTMLElement | null, entries: DiaryEntry
     btn?.addEventListener('click', (e) => {
       e.stopPropagation();
       btn.classList.remove('tap'); void btn.offsetWidth; btn.classList.add('tap');   // sallanma + halka patlaması
-      setTimeout(() => core.openJar(), 260);
+      // o şişenin kendi sayfası (sadece o şişedeki anılar); eski sürümde openBottle yoksa genel sayfa
+      const ob = (core as any).openBottle as ((t: { owner: 'hamham' | 'beto'; index: number }) => void) | undefined;
+      setTimeout(() => (target && ob ? ob(target) : core.openJar()), 260);
     });
     btn?.addEventListener('animationend', (e) => { if ((e as AnimationEvent).animationName === 'sbTap') btn.classList.remove('tap'); });
     fgEl.insertBefore(wrap, fgEl.firstChild);   // şişeler palmiyelerin ARKASINDA kalır (yapraklar üstlerinden geçer)
@@ -249,6 +251,7 @@ export function syncHomeSeaBottles(fgEl: HTMLElement | null, entries: DiaryEntry
         <span class="sb-reflect" aria-hidden="true">${svg}</span>
       </button>`,
       drift,
+      { owner: b.owner as 'hamham' | 'beto', index: b.index },
     );
   });
 
@@ -273,6 +276,8 @@ export function syncHomeSeaBottles(fgEl: HTMLElement | null, entries: DiaryEntry
         <span class="sb-halo"></span><span class="sb-planted-wrap">${miniGlassBottleSVG(pb.style, pb.owner, pb.entries, true)}<span class="sb-glint" style="animation-delay:${(i * 1.7).toFixed(1)}s"></span></span>
         <span class="sb-sand-mound"></span>
       </button>`,
+      undefined,
+      { owner: pb.owner as 'hamham' | 'beto', index: pb.index },
     );
   });
 }
