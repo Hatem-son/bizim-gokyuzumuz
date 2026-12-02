@@ -1863,6 +1863,10 @@ html.kb-open .sheet.mood-sheet .mood-picker { max-height: calc(100vh - var(--kb,
 .bp-ring { z-index: 1; bottom: 22px; border-color: rgba(255,255,255,.35); }
 .bp-btl { z-index: 2; filter: drop-shadow(0 8px 12px rgba(0,0,0,.4)) !important; }
 .bp-btl { width: 92px; height: 136px; display: grid; place-items: center; } .bp-btl .btl-bow { transform: scale(.85); }
+.bp-scrolls { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.bp-btl .btl-svg { position: relative; z-index: 2; }
+.bp-btl .btl-bow { z-index: 3; }
+.bp-scr { position: absolute; left: 50%; margin-left: -8px; transform-origin: 50% 80%; filter: drop-shadow(0 2px 4px rgba(0,0,0,.28)); }
 .bp-k { margin-top: 20px; }
 
 

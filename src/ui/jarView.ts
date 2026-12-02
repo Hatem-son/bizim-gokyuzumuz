@@ -34,6 +34,9 @@ const PAPER_STYLES: { id: PaperStyle; name: string; sub: string }[] = [
   { id: 'night', name: 'Gece Mavisi Kart', sub: 'Altın gece mürekkebi' },
 ];
 
+// Zaman kapsülü kilidi: true iken yazılan anılar ne gönderende ne partnerde okunabilir (2 yıl sonra false yapılınca açılır)
+const MEMORIES_SEALED = true;
+
 function todayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -334,7 +337,10 @@ export function openDiaryJar(focus?: { owner: 'hamham' | 'beto'; index: number }
     <div class="bp-hero">
       <div class="bp-btl-wrap">
         <span class="bp-ring"></span><span class="bp-ring r2"></span>
-        <div class="bp-btl">${seaBottleSVG(fMine ? pref.bottle : fOwnerBeto ? 'shell' : 'crystal', fOwnerBeto, 92, 136)}</div>
+        <div class="bp-btl">
+          ${seaBottleSVG(fMine ? pref.bottle : fOwnerBeto ? 'shell' : 'crystal', fOwnerBeto, 92, 136)}
+          <div class="bp-scrolls" data-bp-scrolls aria-hidden="true"></div>
+        </div>
       </div>
       <div class="bp-k">${focus.index}. şişe</div>
       <div class="bp-title">${fName}'nun Şişesi</div>
@@ -391,9 +397,24 @@ export function openDiaryJar(focus?: { owner: 'hamham' | 'beto'; index: number }
     return asc.slice((focus.index - 1) * BOTTLE_PER_PERSON, focus.index * BOTTLE_PER_PERSON);
   };
 
-  const renderBottleHead = (n: number) => {
+  const renderBottleHead = (items: DiaryEntryMeta[]) => {
+    const n = items.length;
     const meter = el.querySelector('[data-bp-meter]');
     const sub = el.querySelector('[data-bp-sub]');
+    const scrolls = el.querySelector('[data-bp-scrolls]');
+    if (scrolls) {
+      const slots: [number, number, number][] = [
+        [-12, 18, -14], [10, 16, 13], [0, 22, -4], [-7, 29, 10], [8, 30, -11],
+        [-14, 34, -18], [13, 33, 16], [0, 36, 5], [-6, 44, -9], [7, 45, 9],
+      ];
+      scrolls.innerHTML = items
+        .slice(0, BOTTLE_PER_PERSON)
+        .map((it, idx) => {
+          const [dx, bot, rot] = slots[idx % slots.length];
+          return `<span class="bp-scr" style="transform:translateX(${dx}px) rotate(${rot}deg);bottom:${bot}px">${rolledScrollSVG(it.from, it.paperStyle)}</span>`;
+        })
+        .join('');
+    }
     if (!meter || !sub) return;
     meter.innerHTML = Array.from({ length: BOTTLE_PER_PERSON }, (_, i) => `<i class="${i < n ? 'on' : ''}" style="--d:${i * 60}ms"></i>`).join('');
     sub.textContent = n >= BOTTLE_PER_PERSON
@@ -405,7 +426,7 @@ export function openDiaryJar(focus?: { owner: 'hamham' | 'beto'; index: number }
 
   const renderList = () => {
     const base = focus ? focusEntries() : tab === 'mine' ? entries.filter((e) => e.mine) : entries.filter((e) => !e.mine);
-    if (focus) renderBottleHead(base.length);
+    if (focus) renderBottleHead(base);
     const list = base
       .slice()
       .sort((a, b) => (a.entryDate < b.entryDate ? 1 : a.entryDate > b.entryDate ? -1 : 0));
@@ -438,7 +459,7 @@ export function openDiaryJar(focus?: { owner: 'hamham' | 'beto'; index: number }
       const paper = PAPER_NAME[entry.paperStyle] ?? '';
       const dayTile = `<span class="jar-day paper-${entry.paperStyle}"><b>${day}</b><i>${mon}</i></span>`;
       let card: HTMLElement;
-      if (entry.mine) {
+      if (entry.mine && !MEMORIES_SEALED) {
         card = h(`<button type="button" class="v-mini jar-card press">
           ${dayTile}
           <span class="v-mini-body"><b>${wd}</b><i>${paper}</i></span>
@@ -447,11 +468,12 @@ export function openDiaryJar(focus?: { owner: 'hamham' | 'beto'; index: number }
         </button>`);
         card.addEventListener('click', () => void openVintageReader(entry));
       } else {
-        card = h(`<div class="v-mini jar-card sealed-row">
+        card = h(`<button type="button" class="v-mini jar-card sealed-row press">
           ${dayTile}
-          <span class="v-mini-body"><b>${wd}</b><i>${paper}</i></span>
+          <span class="v-mini-body"><b>${wd}</b><i>${paper} · şişede mühürlü</i></span>
           <span class="jar-wax ${entry.from}">${I.lock(13)}</span>
-        </div>`);
+        </button>`);
+        card.addEventListener('click', () => toast('Bu anı şişede mühürlü · zamanı gelince birlikte açacağız 🍾', I.lock(14), 2600));
       }
       card.style.setProperty('--i', String(Math.min(i, 10)));
       entriesEl.appendChild(card);

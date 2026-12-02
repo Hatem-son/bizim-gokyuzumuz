@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gk-v81';
+const CACHE_NAME = 'gk-v82';
 const SHELL_URLS = [
   '/manifest.webmanifest',
   '/icons/apple-touch-icon.png',
@@ -93,13 +93,22 @@ self.addEventListener('push', (event) => {
       ? `/?star=${encodeURIComponent(payload.starId)}`
       : payload.url || '/';
 
-  // Bildirimde yalnızca "Bir yıldızın var" yazar, başka hiçbir alt metin yazmaz
+  const title = payload.title || 'Bir yıldızın var';
+  const body = payload.body || '';
+  const isReel = targetUrl.includes('reels=1') || /reels/i.test(title);
+  const isLike = /beğendi|kalp/i.test(title);
+  const tag = isReel
+    ? 'bizim-gokyuzumuz-reel'
+    : isLike
+      ? 'bizim-gokyuzumuz-like'
+      : 'bizim-gokyuzumuz-star';
+
   const work = [
-    self.registration.showNotification('Bir yıldızın var', {
-      body: '',
+    self.registration.showNotification(title, {
+      body,
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
-      tag: 'bizim-gokyuzumuz-star',
+      tag,
       renotify: true,
       data: { url: targetUrl, starId: payload.starId || '' },
     }),
