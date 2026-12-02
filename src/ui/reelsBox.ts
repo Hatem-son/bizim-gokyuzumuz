@@ -90,9 +90,11 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
   let lastIds = '';
 
   const reactBadgesHtml = (r?: Record<string, string>) => {
-    const vals = Object.values(r || {}).filter(Boolean);
-    if (!vals.length) return '';
-    return vals.map((em) => `<span class="rb-react-pill">${em}</span>`).join('');
+    const entries = Object.entries(r || {}).filter(([, em]) => Boolean(em));
+    if (!entries.length) return '';
+    return entries
+      .map(([who, em]) => `<span class="rb-react-pill who-${who === 'beto' ? 'beto' : 'ham'}">${em}</span>`)
+      .join('');
   };
 
   const patchTilesInPlace = () => {
@@ -392,6 +394,7 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
           <span class="rv-crown">${crown(40)}</span>
           <span class="rv-bow">${bow(50)}</span>
         </div>
+        <div class="rv-reacts" data-rv-reacts></div>
         <p class="rv-hint">izleyince buraya dönebilirsin 💗</p>
       </div>
       <div class="rv-nav"><button type="button" class="rv-prev" aria-label="Önceki">︿</button><button type="button" class="rv-next" aria-label="Sonraki">﹀</button></div>`;
@@ -405,6 +408,8 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
       const it = items[idx];
       meta.innerHTML = `<b>${it.mine ? 'Senden' : o.partnerName + "'dan"}</b><span>${ago(it.createdAt)}</span>`;
       count.textContent = `${items.length - idx} / ${items.length}`;
+      const rvReacts = v.querySelector('[data-rv-reacts]');
+      if (rvReacts) rvReacts.innerHTML = reactBadgesHtml(it.reactions);
       load.style.display = '';
       const f = document.createElement('iframe');
       // Instagram'ın asla açılmaması için: popup yok, üst sayfayı değiştirme yok, uygulama açma yok

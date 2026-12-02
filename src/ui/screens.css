@@ -1659,7 +1659,11 @@ html.kb-open .sheet.mood-sheet .mood-picker { max-height: calc(100vh - var(--kb,
 .rb-reacts { position: absolute; right: 8px; bottom: 8px; z-index: 3; display: flex; gap: 3px; pointer-events: none; }
 .rb-reacts:empty { display: none; }
 .rb-react-pill { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 999px; font-size: 14px; line-height: 1;
-  background: rgba(255,255,255,.94); box-shadow: 0 3px 10px rgba(80,10,45,.35), 0 0 0 1.5px rgba(255,195,217,.85); }
+  background: rgba(255,255,255,.95); box-shadow: 0 3px 10px rgba(80,10,45,.35), 0 0 0 1.8px rgba(255,195,217,.9); }
+.rb-react-pill.who-beto { box-shadow: 0 3px 10px rgba(180,30,100,.38), 0 0 0 2px #ff8fbe; }
+.rb-react-pill.who-ham { box-shadow: 0 3px 10px rgba(45,65,160,.38), 0 0 0 2px #9db6ff; }
+.rv-reacts { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 26px; }
+.rv-reacts:empty { display: none; }
 .rb-rpop-wrap { position: absolute; inset: 0; z-index: 10; background: rgba(20,4,16,.28); }
 .rb-rpop { position: absolute; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 999px;
   background: rgba(255,250,253,.98); box-shadow: 0 12px 32px -6px rgba(90,15,50,.5), 0 0 0 2px #ffc3d9; }

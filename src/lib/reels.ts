@@ -26,15 +26,17 @@ function writeLocalReaction(id: string, who: string, emoji: string | null): Reco
   return cur;
 }
 
-function mergeReactions(id: string, dbReactions: unknown): Record<string, string> {
+function mergeReactions(id: string, dbReactions: unknown, hasDbCol: boolean): Record<string, string> {
+  if (hasDbCol) {
+    return dbReactions && typeof dbReactions === 'object' ? { ...(dbReactions as Record<string, string>) } : {};
+  }
   const local = readLocalReactions()[id] || {};
-  const fromDb = dbReactions && typeof dbReactions === 'object' ? (dbReactions as Record<string, string>) : {};
-  return { ...local, ...fromDb };
+  return { ...local };
 }
 
 let hasReactionsCol: boolean | null = null;
 
-async function rowToItem(r: any, uid: string): Promise<ReelItem | null> {
+async function rowToItem(r: any, uid: string, hasDbCol: boolean): Promise<ReelItem | null> {
   let code = cache.get(r.id);
   if (!code) {
     try { code = (await openJSON<{ code: string }>(String(r.payload))).code; } catch { return null; }
@@ -48,7 +50,7 @@ async function rowToItem(r: any, uid: string): Promise<ReelItem | null> {
     createdAt: Date.parse(r.created_at),
     seen: !!r.seen_at,
     mine: r.from_user === uid,
-    reactions: mergeReactions(r.id, r.reactions),
+    reactions: mergeReactions(r.id, r.reactions, hasDbCol),
   };
 }
 
@@ -92,7 +94,7 @@ export const reelsApi: ReelsApi = {
       if (res.error) throw res.error;
       data = res.data;
     }
-    const out = await Promise.all((data ?? []).map((r: any) => rowToItem(r, me)));
+    const out = await Promise.all((data ?? []).map((r: any) => rowToItem(r, me, hasReactionsCol === true)));
     return out.filter(Boolean) as ReelItem[];
   },
   async send(code) {
