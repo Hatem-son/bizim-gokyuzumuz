@@ -1865,3 +1865,43 @@ html.kb-open .sheet.mood-sheet .mood-picker { max-height: calc(100vh - var(--kb,
 .bp-btl { width: 92px; height: 136px; display: grid; place-items: center; } .bp-btl .btl-bow { transform: scale(.85); }
 .bp-k { margin-top: 20px; }
 
+
+
+/* ───────── HOTFIX-47 · AY: gece aya dokununca "Ayı daha detaylı görmek ister misiniz?" ───────── */
+.ay { position: absolute; inset: 0; z-index: 120; display: grid; place-items: center; padding: 24px; }
+.ay-scrim { position: absolute; inset: 0; background: radial-gradient(80% 60% at 50% 35%, rgba(40,60,120,.55), rgba(4,6,18,.88)); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.ay-beto .ay-scrim { background: radial-gradient(80% 60% at 50% 35%, rgba(120,40,90,.5), rgba(18,4,16,.86)); }
+.ay-stars { position: absolute; inset: 0; pointer-events: none; }
+.ay-stars i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff; animation: ayTw 2.6s ease-in-out infinite; animation-delay: var(--d); opacity: .3; }
+@keyframes ayTw { 50% { opacity: 1; transform: scale(1.4); } }
+.ay-card { position: relative; width: min(340px, 100%); padding: 20px 20px 18px; border-radius: 30px; text-align: center; color: #eef2ff;
+  background: linear-gradient(180deg, rgba(30,40,86,.92), rgba(14,18,44,.95)); border: 1px solid rgba(200,215,255,.28);
+  box-shadow: 0 30px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.15); }
+.ay-beto .ay-card { background: linear-gradient(180deg, rgba(92,30,70,.92), rgba(40,10,36,.95)); border-color: rgba(255,190,220,.35); color: #fff1f7; }
+.ay-eyebrow { font: 600 10.5px/1 var(--sans, system-ui); letter-spacing: .26em; text-transform: uppercase; color: rgba(220,228,255,.7); }
+.ay-beto .ay-eyebrow { color: rgba(255,200,225,.8); }
+.ay-lens { position: relative; width: 190px; height: 190px; margin: 16px auto 14px; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, #1b2550, #070a1c); box-shadow: 0 0 0 4px rgba(255,255,255,.12), 0 0 0 10px rgba(255,255,255,.05), 0 0 60px rgba(220,230,255,.35);
+  transition: width .9s cubic-bezier(.3,1,.4,1), height .9s cubic-bezier(.3,1,.4,1); }
+.ay-beto .ay-lens { box-shadow: 0 0 0 4px rgba(255,220,235,.18), 0 0 0 10px rgba(255,200,225,.06), 0 0 60px rgba(255,190,220,.35); }
+.ay-lens-in { position: absolute; inset: 0; display: grid; place-items: center; }
+.ay-moon { filter: drop-shadow(0 0 22px rgba(255,250,225,.55)); animation: ayFloat 5s ease-in-out infinite; }
+@keyframes ayFloat { 50% { transform: translateY(-4px) rotate(3deg); } }
+.ay.focusing .ay-lens::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, transparent 46%, rgba(0,0,0,.55) 70%), linear-gradient(transparent 49.6%, rgba(255,255,255,.35) 50%, transparent 50.4%), linear-gradient(90deg, transparent 49.6%, rgba(255,255,255,.35) 50%, transparent 50.4%); }
+.ay-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.ay.shown .ay-photo { opacity: 1; }
+.ay.shown .ay-lens-in { opacity: 0; transition: opacity .4s; }
+.ay.shown .ay-lens { width: 100%; height: auto; aspect-ratio: 4 / 5; max-height: 58vh; border-radius: 22px; }
+.ay-glare { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(140deg, rgba(255,255,255,.22), transparent 40%); }
+.ay-text { min-height: 44px; font: italic 600 21px/1.25 var(--serif, Georgia, serif); padding: 0 6px; text-wrap: balance; }
+.ay-btns { display: flex; gap: 10px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+.ay-btn { height: 46px; padding: 0 20px; border-radius: 999px; font: 600 15px var(--sans, system-ui); border: 0; cursor: pointer; transition: transform .15s; }
+.ay-btn:active { transform: scale(.95); }
+.ay-btn.yes { background: linear-gradient(180deg, #fffaf0, #e6e0cc); color: #1b2350; box-shadow: 0 8px 22px rgba(255,245,210,.3), inset 0 1px 0 #fff; }
+.ay-btn.no { background: rgba(255,255,255,.08); color: rgba(235,240,255,.85); border: 1px solid rgba(255,255,255,.2); }
+.ay-beto .ay-btn.yes { background: linear-gradient(180deg, #ffd0e3, #ff8fbe); color: #5a1238; box-shadow: 0 8px 22px rgba(255,120,180,.35), inset 0 1px 0 #fff; }
+.ay-beto .ay-btn.no { color: rgba(255,225,238,.9); border-color: rgba(255,200,225,.3); }
+.ay-spark { position: absolute; pointer-events: none; font-size: 16px; color: #fff6d8; text-shadow: 0 0 8px rgba(255,240,200,.9); z-index: 3; font-style: normal; }
+.ay-beto .ay-spark { color: #ffd6e8; text-shadow: 0 0 8px rgba(255,150,200,.9); }
+

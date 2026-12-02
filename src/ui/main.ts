@@ -52,6 +52,8 @@ const openCountdown = () => void lazyPages().then((m) => m.openCountdown());
 setTimeout(() => void lazyPages(), 400); // hemen önceden ısıt
 import { runAuth, runLock, applyPersona } from './auth';
 import { maybeAskCute } from './cutePop'; // HOTFIX-34
+import { openMoon, MOON_NIGHT_MAX_DAYLIGHT } from './moonPop'; // HOTFIX-47
+import { moonPhotosApi } from '../lib/moonPhotos'; // HOTFIX-47
 import { I } from './icons';
 import { registerServiceWorker } from '../lib/pwa';
 import { isSupabaseConfigured, getSessionAndProfile, inferWhoFromEmail, signOutSupabase } from '../lib/supabase';
@@ -844,6 +846,18 @@ function tapSky(e: PointerEvent) {
   if (app.querySelector('.sheet,.page,.board,.watch,.auth,.cdpage')) return;
   const r = app.getBoundingClientRect();
   const tx = e.clientX - r.left, ty = e.clientY - r.top;
+  // HOTFIX-47: gece aya dokun → "Ayı daha detaylı görmek ister misiniz?"
+  {
+    const sk = engine.sky.current;
+    if (sk.daylight < MOON_NIGHT_MAX_DAYLIGHT && sk.moonAlpha > 0.05) {
+      const mp = skyToScreen(geom, sk.moonDisp, sk.moonVaz, core.scrollX);
+      if (Math.hypot(mp.x - tx, mp.y - ty) < 42) {
+        engine.busy(400);
+        void openMoon(moonPhotosApi, { me: state.me, partnerName: PEOPLE[state.partner].name });
+        return;
+      }
+    }
+  }
   if (ty > geom.horizonY && ty < beach.shoreY && ocean.start(performance.now(), core.scrollX)) {
     engine.busy(1000);
     return;
