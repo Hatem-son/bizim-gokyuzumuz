@@ -291,6 +291,10 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
     });
   };
 
+  let tapTimer = 0;
+  let lastTapIdx = -1;
+  let lastTapAt = 0;
+
   // Basılı tutunca emoji/ifade çubuğu açılır (kaydırma hareketinde iptal olur)
   let holdTimer = 0;
   let holdX = 0, holdY = 0;
@@ -300,12 +304,18 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
     if (tgt.closest('[data-del]')) return;
     const tile = tgt.closest('.rb-tile') as HTMLElement | null;
     if (!tile) return;
+    const idx = +tile.dataset.i!;
+    // İkinci dokunuş başladığı AN tek-tık açma zamanlayıcısını iptal et → çift tıkta oynatıcı asla açılmaz
+    if (lastTapIdx === idx && performance.now() - lastTapAt < 380) {
+      clearTimeout(tapTimer);
+    }
     holdX = e.clientX; holdY = e.clientY;
     clearTimeout(holdTimer);
     holdTimer = window.setTimeout(() => {
       suppressClick = true;
+      clearTimeout(tapTimer);
       try { navigator.vibrate?.(12); } catch { /* sessiz */ }
-      openReactPop(tile, +tile.dataset.i!);
+      openReactPop(tile, idx);
     }, 380);
   });
   list.addEventListener('pointermove', (e) => {
@@ -316,10 +326,6 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
   list.addEventListener('pointerup', clearHold);
   list.addEventListener('pointercancel', clearHold);
   list.addEventListener('contextmenu', (e) => { if ((e.target as HTMLElement).closest('.rb-tile')) e.preventDefault(); });
-
-  let tapTimer = 0;
-  let lastTapIdx = -1;
-  let lastTapAt = 0;
 
   list.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { const t = (e.target as HTMLElement).closest('.rb-tile') as HTMLElement | null; if (t) { e.preventDefault(); openViewer(+t.dataset.i!); } } });
   list.addEventListener('click', async (e) => {
@@ -344,7 +350,7 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
     if (!t) return;
     const idx = +t.dataset.i!;
     const now = performance.now();
-    if (lastTapIdx === idx && now - lastTapAt < 260) {
+    if (lastTapIdx === idx && now - lastTapAt < 400) {
       clearTimeout(tapTimer);
       lastTapIdx = -1;
       lastTapAt = 0;
@@ -363,7 +369,7 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
     tapTimer = window.setTimeout(() => {
       lastTapIdx = -1;
       openViewer(idx);
-    }, 240);
+    }, 340);
   });
 
   // ---------------- OYNATICI ----------------
