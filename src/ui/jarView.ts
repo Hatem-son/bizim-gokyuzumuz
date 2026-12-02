@@ -16,7 +16,6 @@ import {
   deleteMyDiaryEntry,
   getSavedAtelierStyle,
   saveAtelierStyle,
-  normalizeBottleStyle,
   MOOD_CATEGORIES,
   MEMORY_MOODS,
   MOOD_BY_ID,
@@ -33,12 +32,6 @@ const PAPER_STYLES: { id: PaperStyle; name: string; sub: string }[] = [
   { id: 'sea', name: 'Islak Kenarlı Mektup', sub: 'Zarif el yazısı' },
   { id: 'night', name: 'Gece Mavisi Kart', sub: 'Altın gece mürekkebi' },
 ];
-
-const BOTTLE_SHORT_NAMES: Record<BottleStyle, string> = {
-  emerald: 'Şeffaf Kristal',
-  crystal: 'Şeffaf Kristal',
-  shell: 'Deniz Kabuklu',
-};
 
 function todayIso(): string {
   const d = new Date();
@@ -333,6 +326,16 @@ export function openDiaryJar(): void {
       <span class="grow"></span>
     </div>
 
+    <div class="jar-hero">
+      <div class="jar-hero-glow"></div>
+      <div class="jar-hero-btl">${seaBottleSVG(pref.bottle, isBeto, 66, 98)}</div>
+      <div class="jar-hero-tx">
+        <div class="jar-hero-k">Şişemizde</div>
+        <div class="jar-hero-n"><b data-cnt-all>0</b><span>anı saklı</span></div>
+        <div class="jar-hero-sub"><span data-cnt-mine>0</span> senden · <span data-cnt-pa>0</span> ${pa.name}'dan</div>
+      </div>
+    </div>
+
     <div class="jar-cta-row" style="margin-top:8px">
       <button type="button" class="btn btn-primary btn-block jar-write-btn" data-write>
         ${isBeto ? `<span class="rb">${raspberry(13)}</span>` : I.pen(17)}<span>Anı bırak</span>
@@ -356,36 +359,68 @@ export function openDiaryJar(): void {
 
   let entries: DiaryEntryMeta[] = [];
 
+  const MOOD_EMOJI: Record<string, string> = { sun: '☀️', coffee: '☕', moon: '🌙', rain: '🌧️', heart: '💗', spark: '✨' };
+  const PAPER_NAME: Record<string, string> = Object.fromEntries(PAPER_STYLES.map((p) => [p.id, p.name]));
+  const parseDay = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y || 2000, (m || 1) - 1, d || 1);
+  };
+
+  const updateCounts = () => {
+    const mine = entries.filter((e) => e.mine).length;
+    $('[data-cnt-all]', el).textContent = String(entries.length);
+    $('[data-cnt-mine]', el).textContent = String(mine);
+    $('[data-cnt-pa]', el).textContent = String(entries.length - mine);
+  };
+
   const renderList = () => {
-    const list = tab === 'mine' ? entries.filter((e) => e.mine) : entries.filter((e) => !e.mine);
+    const list = (tab === 'mine' ? entries.filter((e) => e.mine) : entries.filter((e) => !e.mine))
+      .slice()
+      .sort((a, b) => (a.entryDate < b.entryDate ? 1 : a.entryDate > b.entryDate ? -1 : 0));
     entriesEl.innerHTML = '';
+    updateCounts();
 
     if (!list.length) {
-      entriesEl.innerHTML = `<div class="jar-empty">${
-        tab === 'mine' ? 'Şişende henüz bir anın yok.' : `${pa.name} henüz bir anı bırakmadı.`
-      }</div>`;
+      entriesEl.innerHTML = `<div class="jar-empty">
+        <div class="jar-empty-btl">${seaBottleSVG(pref.bottle, tab === 'mine' ? isBeto : !isBeto, 46, 68)}</div>
+        <div>${tab === 'mine' ? 'Şişende henüz bir anın yok.' : `${pa.name} henüz bir anı bırakmadı.`}</div>
+        <small>${tab === 'mine' ? 'İlk anını bırak, denize birlikte salalım.' : 'Bıraktığında burada saklı duracak.'}</small>
+      </div>`;
       return;
     }
 
-    for (const entry of list) {
-      const bLabel = BOTTLE_SHORT_NAMES[normalizeBottleStyle(entry.bottleStyle, entry.from)];
+    let lastMonth = '';
+    list.forEach((entry, i) => {
+      const dt = parseDay(entry.entryDate);
+      const monthKey = dt.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+      if (monthKey !== lastMonth) {
+        lastMonth = monthKey;
+        entriesEl.appendChild(h(`<div class="jar-month"><span>${monthKey}</span></div>`));
+      }
+      const day = dt.getDate();
+      const mon = dt.toLocaleDateString('tr-TR', { month: 'short' }).replace('.', '');
+      const wd = dt.toLocaleDateString('tr-TR', { weekday: 'long' });
+      const paper = PAPER_NAME[entry.paperStyle] ?? '';
+      const dayTile = `<span class="jar-day paper-${entry.paperStyle}"><b>${day}</b><i>${mon}</i></span>`;
+      let card: HTMLElement;
       if (entry.mine) {
-        const card = h(`<button type="button" class="v-mini press">
-          <span class="v-mini-seal ${entry.from} p-${entry.paperStyle}">${I.text(15)}</span>
-          <span class="v-mini-body"><b>${fmtVintageDate(entry.entryDate)}</b><i>${bLabel}</i></span>
+        card = h(`<button type="button" class="v-mini jar-card press">
+          ${dayTile}
+          <span class="v-mini-body"><b>${wd}</b><i>${paper}</i></span>
+          <span class="jar-mood">${MOOD_EMOJI[entry.mood] ?? ''}</span>
           <span class="v-mini-chev">${I.chevron(16)}</span>
         </button>`);
         card.addEventListener('click', () => void openVintageReader(entry));
-        entriesEl.appendChild(card);
       } else {
-        const card = h(`<div class="v-mini sealed-row">
-          <span class="v-mini-seal ${entry.from} p-${entry.paperStyle}">${I.lock(14)}</span>
-          <span class="v-mini-body"><b>${fmtVintageDate(entry.entryDate)}</b><i>${bLabel}</i></span>
-          <span class="v-ask-pill sent">Şişede saklı</span>
+        card = h(`<div class="v-mini jar-card sealed-row">
+          ${dayTile}
+          <span class="v-mini-body"><b>${wd}</b><i>${paper}</i></span>
+          <span class="jar-wax ${entry.from}">${I.lock(13)}</span>
         </div>`);
-        entriesEl.appendChild(card);
       }
-    }
+      card.style.setProperty('--i', String(Math.min(i, 10)));
+      entriesEl.appendChild(card);
+    });
   };
 
   const reload = async () => {
