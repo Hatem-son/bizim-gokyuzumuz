@@ -113,3 +113,79 @@
 /* ---------- açılan yıldız mektubu: pembe kâğıt + köşede lilyum ---------- */
 #app[data-me="beto"] .letter { --paper: #fff6f9; --paper-2: #ffe1ec; box-shadow: 0 0 0 3px #fff, 0 0 0 5px rgba(255,170,205,.85), 0 30px 60px rgba(60,0,30,.45); }
 #app[data-me="beto"] .letter::after { content: ''; position: absolute; left: -16px; bottom: -14px; width: 62px; height: 62px; background: var(--pr-lily2) center / contain no-repeat; pointer-events: none; }
+
+/* ───────── Beto · "yıldız bırak" (compose) sayfası ───────── */
+#app[data-me="beto"] .compose .c-head .avatar { background: linear-gradient(145deg,#fff,#ffe1ee); box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px rgba(255,140,190,.7), 0 6px 14px rgba(230,90,150,.28); }
+#app[data-me="beto"] .compose .c-head .title { color: var(--pr-ink); }
+#app[data-me="beto"] .compose .c-head .eyebrow { color: #e0568f; }
+#app[data-me="beto"] .compose .c-head .icon-btn { color: #d9669a; background: rgba(255,255,255,.7); border: 1px solid rgba(255,170,205,.7); }
+#app[data-me="beto"] .compose .c-body { position: relative; }
+#app[data-me="beto"] .compose .write { background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='26'%3E%3Cpath d='M0 25.5h10' stroke='%23ffd3e6' stroke-width='1'/%3E%3C/svg%3E") 0 6px / 10px 26px; background-attachment: local; border: 1.5px solid rgba(255,170,205,.85); border-radius: 18px; padding: 8px 14px; line-height: 26px; color: var(--pr-ink); box-shadow: inset 0 2px 8px rgba(255,150,195,.18), 0 4px 14px rgba(240,100,160,.12); }
+#app[data-me="beto"] .compose .write::placeholder { color: #e59ab9; }
+#app[data-me="beto"] .compose .write:focus { border-color: #ff7fb0; box-shadow: 0 0 0 4px rgba(255,127,176,.2), inset 0 2px 8px rgba(255,150,195,.18); }
+#app[data-me="beto"] .compose .small, #app[data-me="beto"] .compose [data-cnt] { color: #d98bb0; }
+#app[data-me="beto"] .compose .quick .chip { background: linear-gradient(180deg,#fff,#ffeaf3); border-color: rgba(255,160,200,.8); color: #c24a82; }
+#app[data-me="beto"] .compose .quick .chip::before { content: '♡ '; opacity: .8; }
+#app[data-me="beto"] .compose .polaroid { background: #fff; box-shadow: 0 8px 20px rgba(230,90,150,.28); border: 1px solid #ffd3e6; position: relative; }
+#app[data-me="beto"] .compose .polaroid::after { content: ''; position: absolute; right: -10px; top: -12px; width: 34px; height: 34px; background: var(--pr-lily2) center / contain no-repeat; }
+#app[data-me="beto"] .compose .photo-prev .cap textarea { background: #fff; border: 1.5px solid rgba(255,170,205,.85); border-radius: 14px; color: var(--pr-ink); }
+#app[data-me="beto"] .compose .pick { background: linear-gradient(180deg,#fff,#ffeef6); border: 1.5px dashed rgba(255,140,190,.9); border-radius: 22px; color: #d9669a; }
+#app[data-me="beto"] .compose .rec-btn { background: linear-gradient(145deg,#fff,#ffd9ea); color: #e0568f; box-shadow: 0 0 0 3px #fff, 0 0 0 5px rgba(255,140,190,.7), 0 10px 22px rgba(230,90,150,.32); }
+#app[data-me="beto"] .compose .rec-btn.on { background: linear-gradient(145deg,#ff9cc4,#ff5c9e); color: #fff; }
+#app[data-me="beto"] .compose .rec-btn.on::after { border-color: rgba(255,92,158,.6); }
+#app[data-me="beto"] .compose .rec .small, #app[data-me="beto"] .compose .rec .lbl { color: #d9669a; }
+#app[data-me="beto"] .compose .draw-tile { background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='1.1' fill='%23ffc2dc'/%3E%3C/svg%3E"); border: 1.5px solid rgba(255,170,205,.85); border-radius: 22px; box-shadow: inset 0 2px 10px rgba(255,150,195,.2); }
+#app[data-me="beto"] .compose .draw-tile .lbl { color: #d9669a; }
+#app[data-me="beto"] .compose .timed-row input[type=datetime-local] { background: #fff; border-color: rgba(255,170,205,.85); color: var(--pr-ink); color-scheme: light; }
+#app[data-me="beto"] .compose .c-foot .send { box-shadow: 0 8px 20px rgba(240,90,150,.38); }
+#app[data-me="beto"] .compose .lockline { color: #d070a0; background: rgba(255,255,255,.65); border: 1px dashed rgba(255,150,195,.7); border-radius: 14px; padding: 8px 12px; }
+#app[data-me="beto"] .compose .lockline svg { color: #ff7fb0; }
+
+/* ───────── Beto · Anı Şişesi sayfası + "Anı bırak" akışı (şişe/kağıt seçimi, duygu seçici) ───────── */
+#app[data-me="beto"] .jar-write-btn { box-shadow: 0 8px 20px rgba(240,90,150,.38); }
+#app[data-me="beto"] .jar-empty { background: linear-gradient(180deg,#fff,#ffeef6); border: 1.5px dashed rgba(255,140,190,.85); color: #c24a82; border-radius: 22px; position: relative; }
+#app[data-me="beto"] .jar-empty::before { content: ''; position: absolute; left: 50%; top: -15px; width: 34px; height: 34px; margin-left: -17px; background: var(--pr-lily2) center / contain no-repeat; }
+#app[data-me="beto"] .v-mini { background: linear-gradient(180deg,#fff,#ffeff6); border: 1.5px solid rgba(255,170,205,.8); border-radius: 22px; box-shadow: 0 6px 16px rgba(240,100,160,.14); }
+#app[data-me="beto"] .v-mini-body b { color: var(--pr-ink); }
+#app[data-me="beto"] .v-mini-chev { color: #ee80ae; }
+#app[data-me="beto"] .jar-req-card { background: linear-gradient(180deg,#fff,#ffe9f3); border: 1.5px solid rgba(255,140,190,.85); border-radius: 22px; box-shadow: 0 8px 20px rgba(240,90,150,.2); }
+#app[data-me="beto"] .jar-req-txt { color: var(--pr-ink); }
+#app[data-me="beto"] .jar-req-txt i { color: var(--pr-deep); }
+#app[data-me="beto"] .btl-dot { background: #fff; border-color: rgba(255,170,205,.85); color: #d9669a; }
+#app[data-me="beto"] .btl-dot.on { background: var(--pr-candy); color: #fff; box-shadow: 0 4px 10px rgba(240,90,150,.35); }
+
+/* çıkartma / hazır cümle / emoji satırları */
+#app[data-me="beto"] :is(.v-stk-btn, .v-preset, .v-em) { background: #fff; border-color: rgba(255,170,205,.85); color: #c24a82; }
+#app[data-me="beto"] :is(.v-stk-btn.on, .v-em.on) { background: linear-gradient(180deg,#ffe3ef,#ffc9de); border-color: var(--pr-pink); color: var(--pr-ink); box-shadow: 0 4px 12px rgba(240,90,150,.3); }
+
+/* atölye: şişe + kağıt seçimi */
+#app[data-me="beto"] .atelier-title { color: var(--pr-deep); text-shadow: 0 2px 0 #fff; }
+#app[data-me="beto"] .atelier-lbl { color: #d9669a; }
+#app[data-me="beto"] .at-btl-card { background: linear-gradient(180deg,#fff,#ffeef6); border: 1.5px solid rgba(255,170,205,.85); border-radius: 20px; color: var(--pr-ink); }
+#app[data-me="beto"] .at-btl-card i { color: #d9669a; }
+#app[data-me="beto"] .at-btl-card.on { border-color: var(--pr-pink); background: linear-gradient(180deg,#fff,#ffd9e9); box-shadow: 0 0 0 3px rgba(255,111,168,.25), 0 8px 20px rgba(240,90,150,.28); }
+#app[data-me="beto"] .at-pap-card { border-radius: 20px; }
+#app[data-me="beto"] .at-pap-card.on { border-color: var(--pr-pink); box-shadow: 0 0 0 3px rgba(255,111,168,.28), 0 8px 22px rgba(240,90,150,.32); }
+#app[data-me="beto"] .atelier-go { box-shadow: 0 8px 20px rgba(240,90,150,.38); }
+
+/* duygu seçici */
+#app[data-me="beto"] .mood-picker { color: var(--pr-ink); }
+#app[data-me="beto"] .mp-title { color: var(--pr-deep); text-shadow: 0 2px 0 #fff; }
+#app[data-me="beto"] .mp-close { background: rgba(255,255,255,.7); border: 1px solid rgba(255,170,205,.7); color: #d9669a; }
+#app[data-me="beto"] .mp-search-wrap { background: #fff; border-color: rgba(255,170,205,.85); border-radius: 999px; box-shadow: inset 0 2px 6px rgba(255,150,195,.15); }
+#app[data-me="beto"] .mp-search-wrap:focus-within { border-color: var(--pr-pink); background: #fff; box-shadow: 0 0 0 4px rgba(255,111,168,.2); }
+#app[data-me="beto"] .mp-search { color: var(--pr-ink); }
+#app[data-me="beto"] .mp-search::placeholder, #app[data-me="beto"] .mp-s-ic { color: #e59ab9; }
+#app[data-me="beto"] .mp-cat { background: #fff; border-color: rgba(255,170,205,.85); color: #c24a82; }
+#app[data-me="beto"] .mp-cat.on { background: var(--pr-candy); border-color: transparent; color: #fff; box-shadow: 0 4px 12px rgba(240,90,150,.32); }
+#app[data-me="beto"] .mp-group-hd { color: #d9669a; }
+#app[data-me="beto"] .mp-card { background: linear-gradient(180deg,#fff,#fff3f8); border: 1.5px solid rgba(255,190,215,.9); border-radius: 18px; }
+#app[data-me="beto"] .mp-card.on, #app[data-me="beto"] :is(.mp-card.tone-sad, .mp-card.tone-storm, .mp-card.tone-night).on { border-color: var(--pr-pink); background: linear-gradient(180deg,#fff,#ffe0ee); box-shadow: 0 0 0 3px rgba(255,111,168,.22); }
+#app[data-me="beto"] .mp-card.on .mp-chk, #app[data-me="beto"] :is(.mp-card.tone-sad, .mp-card.tone-storm, .mp-card.tone-night).on .mp-chk { background: var(--pr-pink); border-color: var(--pr-pink); color: #fff; }
+#app[data-me="beto"] .mp-tx b { color: var(--pr-ink); }
+#app[data-me="beto"] .mp-tx i { color: #d070a0; }
+#app[data-me="beto"] .mp-empty { color: #d070a0; }
+#app[data-me="beto"] .mp-foot { border-top: 1px dashed rgba(255,150,195,.6); }
+#app[data-me="beto"] .mp-picked-chips .mp-mini-chip { background: #fff; border-color: rgba(255,170,205,.85); color: var(--pr-ink); }
+#app[data-me="beto"] .mp-clr-all { color: #d9669a; }
+#app[data-me="beto"] .mp-done-btn { box-shadow: 0 8px 20px rgba(240,90,150,.38); }

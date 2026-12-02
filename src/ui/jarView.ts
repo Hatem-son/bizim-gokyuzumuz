@@ -28,11 +28,6 @@ import {
   type MemoryMoodDef,
 } from '../lib/diary';
 
-const BOTTLE_STYLES: { id: BottleStyle; name: string; sub: string }[] = [
-  { id: 'crystal', name: 'Şeffaf Kristal', sub: 'Ay ışığı yansımalı' },
-  { id: 'shell', name: 'Deniz Kabuklu', sub: 'İnci & kabuk süslü' },
-];
-
 const PAPER_STYLES: { id: PaperStyle; name: string; sub: string }[] = [
   { id: 'straw', name: 'Saman Kağıdı', sub: 'Daktilo dokusu' },
   { id: 'sea', name: 'Islak Kenarlı Mektup', sub: 'Zarif el yazısı' },
@@ -748,33 +743,29 @@ export function openDiaryJar(): void {
 
   // ---------- ADIM 1: Şişe & Kağıt Seçimi Atölyesi ----------
   function openAtelierPicker() {
-    let chosenBottle: BottleStyle = pref.bottle;
+    const chosenBottle: BottleStyle = pref.bottle; // şişe seçimi kaldırıldı: renk sahibine göre sabit (Beto pembe, Huu huu mavi)
     let chosenPaper: PaperStyle = pref.paper;
 
     const body = h(`<div class="atelier-sheet">
       ${nightFirefliesHTML(12)}
       <div class="atelier-head">
         <div class="atelier-bow">${pinkRibbonSVG(34)}</div>
-        <div class="atelier-title">Anı Atölyesi</div>
+        <div class="atelier-tt">
+          <div class="atelier-title">Anı Atölyesi</div>
+          <div class="atelier-sub">Bugünkü anını hangi kağıda yazalım?</div>
+        </div>
         <button type="button" class="icon-btn" data-close aria-label="Kapat">${I.close(18)}</button>
       </div>
 
-      <div class="atelier-lbl">Şişeni seç</div>
-      <div class="atelier-bottles" data-bottles>
-        ${BOTTLE_STYLES.map(
-          (b) => `<button type="button" class="at-btl-card ${b.id === chosenBottle ? 'on' : ''}" data-btl="${b.id}">
-            <div class="at-btl-prev">${seaBottleSVG(b.id, isBeto, 68, 100)}</div>
-            <b>${b.name}</b>
-            <i>${b.sub}</i>
-          </button>`,
-        ).join('')}
-      </div>
-
-      <div class="atelier-lbl">Kağıt dokusu ve yazı hissi</div>
+      <div class="atelier-lbl">Kağıdını seç</div>
       <div class="atelier-papers" data-papers>
         ${PAPER_STYLES.map(
           (p) => `<button type="button" class="at-pap-card paper-${p.id} ${p.id === chosenPaper ? 'on' : ''}" data-pap="${p.id}">
-            <span class="at-pap-sample">Aa</span>
+            <span class="at-pap-sheet">
+              <span class="at-pap-sample">Sevgilim,</span>
+              <span class="at-pap-lines"><i></i><i></i><i></i><i></i></span>
+              <span class="at-pap-chk">${I.check(12)}</span>
+            </span>
             <span class="at-pap-tx"><b>${p.name}</b><i>${p.sub}</i></span>
           </button>`,
         ).join('')}
@@ -787,13 +778,6 @@ export function openDiaryJar(): void {
 
     const sh = openSheet(body, { cls: 'gk-glass-sheet firefly-sheet' });
     $('[data-close]', body).addEventListener('click', () => void sh.close());
-
-    $$('[data-btl]', body).forEach((btn) =>
-      btn.addEventListener('click', () => {
-        chosenBottle = (btn as HTMLElement).dataset.btl as BottleStyle;
-        $$('[data-btl]', body).forEach((x) => x.classList.toggle('on', x === btn));
-      }),
-    );
 
     $$('[data-pap]', body).forEach((btn) =>
       btn.addEventListener('click', () => {
