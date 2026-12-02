@@ -1663,6 +1663,8 @@ html.kb-open .sheet.mood-sheet .mood-picker { max-height: calc(100vh - var(--kb,
 .rb-re { width: 36px; height: 36px; border-radius: 50%; border: 0; background: transparent; font-size: 22px; line-height: 1; display: grid; place-items: center; transition: transform .15s, background .15s; }
 .rb-re:active { transform: scale(1.22); }
 .rb-re.on { background: #ffe0ec; box-shadow: 0 0 0 2px #ff8fbe; }
+.rb-heart-pop { position: absolute; left: 50%; top: 50%; z-index: 4; font-size: 54px; line-height: 1; pointer-events: none;
+  filter: drop-shadow(0 6px 16px rgba(60, 10, 50, .45)); }
 
 /* oynatıcı */
 .rv { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; }

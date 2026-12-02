@@ -16,7 +16,7 @@ export interface ReelsApi {
   react?(id: string, emoji: string | null): Promise<Record<string, string>>;
   subscribe?(onChange: () => void): () => void;
 }
-const REEL_EMOJIS = ['😂', '❤️', '🥹', '🔥', '😍', '😭', '💀'];
+const REEL_EMOJIS = ['😂', '🥹', '🔥', '😍', '😭', '💀'];
 export interface ReelsOpts { me: string; partnerName: string; myName?: string; host?: HTMLElement; onUnseenChange?: (n: number) => void }
 
 /** instagram.com/reel/CODE, /reels/CODE, /p/CODE, /tv/CODE — takip parametreleri atılır. Değilse null. */
@@ -221,6 +221,40 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') goManual(); });
   input.addEventListener('paste', () => setTimeout(() => { if (parseReel(input.value)) goManual(); }, 30));
 
+  const myHeart = isBeto ? '🤍' : '💜';
+  const applyReaction = (idx: number, emoji: string | null) => {
+    const it = items[idx];
+    if (!it) return;
+    const nextMap = { ...(it.reactions || {}) };
+    if (emoji) nextMap[meKey] = emoji;
+    else delete nextMap[meKey];
+    it.reactions = nextMap;
+    patchTilesInPlace();
+    api.react?.(it.id, emoji).then((saved) => {
+      it.reactions = saved;
+      patchTilesInPlace();
+    }).catch(() => {});
+  };
+  const popTileHeart = (tile: HTMLElement, emoji: string) => {
+    const b = document.createElement('span');
+    b.className = 'rb-heart-pop';
+    b.textContent = emoji;
+    tile.appendChild(b);
+    if (!rm) {
+      b.animate(
+        [
+          { opacity: 0, transform: 'translate(-50%,-50%) scale(.35)' },
+          { opacity: 1, transform: 'translate(-50%,-50%) scale(1.22)', offset: 0.35 },
+          { opacity: 1, transform: 'translate(-50%,-54%) scale(1)', offset: 0.65 },
+          { opacity: 0, transform: 'translate(-50%,-72%) scale(1.12)' },
+        ],
+        { duration: 720, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'forwards' },
+      ).onfinish = () => b.remove();
+    } else {
+      setTimeout(() => b.remove(), 450);
+    }
+  };
+
   let activeReactPop: HTMLElement | null = null;
   const closeReactPop = () => { activeReactPop?.remove(); activeReactPop = null; };
   const openReactPop = (tile: HTMLElement, idx: number) => {
@@ -230,9 +264,10 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
     const myCur = it.reactions?.[meKey] || '';
     const r = tile.getBoundingClientRect();
     const pr = root.getBoundingClientRect();
+    const palette = [myHeart, ...REEL_EMOJIS];
     const wrap = document.createElement('div');
     wrap.className = 'rb-rpop-wrap';
-    wrap.innerHTML = `<div class="rb-rpop" role="menu">${REEL_EMOJIS.map(
+    wrap.innerHTML = `<div class="rb-rpop" role="menu">${palette.map(
       (em) => `<button type="button" class="rb-re ${em === myCur ? 'on' : ''}" data-em="${em}">${em}</button>`,
     ).join('')}</div>`;
     root.appendChild(wrap);
@@ -250,16 +285,9 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
       if (!btn) { closeReactPop(); return; }
       const picked = btn.dataset.em!;
       const nextEmoji = picked === myCur ? null : picked;
-      const nextMap = { ...(it.reactions || {}) };
-      if (nextEmoji) nextMap[meKey] = nextEmoji;
-      else delete nextMap[meKey];
-      it.reactions = nextMap;
-      patchTilesInPlace();
+      applyReaction(idx, nextEmoji);
+      if (nextEmoji) popTileHeart(tile, nextEmoji);
       closeReactPop();
-      api.react?.(it.id, nextEmoji).then((saved) => {
-        it.reactions = saved;
-        patchTilesInPlace();
-      }).catch(() => {});
     });
   };
 
@@ -289,12 +317,17 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
   list.addEventListener('pointercancel', clearHold);
   list.addEventListener('contextmenu', (e) => { if ((e.target as HTMLElement).closest('.rb-tile')) e.preventDefault(); });
 
+  let tapTimer = 0;
+  let lastTapIdx = -1;
+  let lastTapAt = 0;
+
   list.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { const t = (e.target as HTMLElement).closest('.rb-tile') as HTMLElement | null; if (t) { e.preventDefault(); openViewer(+t.dataset.i!); } } });
   list.addEventListener('click', async (e) => {
     if (suppressClick) { suppressClick = false; return; }
     const delBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-del]');
     if (delBtn) {
       e.stopPropagation();
+      clearTimeout(tapTimer);
       const id = delBtn.dataset.del!;
       delBtn.disabled = true;
       try {
@@ -309,7 +342,28 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
     }
     const t = (e.target as HTMLElement).closest('.rb-tile') as HTMLElement | null;
     if (!t) return;
-    openViewer(+t.dataset.i!);
+    const idx = +t.dataset.i!;
+    const now = performance.now();
+    if (lastTapIdx === idx && now - lastTapAt < 260) {
+      clearTimeout(tapTimer);
+      lastTapIdx = -1;
+      lastTapAt = 0;
+      const cur = items[idx]?.reactions?.[meKey] || '';
+      const nextEmoji = cur === myHeart ? null : myHeart;
+      applyReaction(idx, nextEmoji);
+      if (nextEmoji) {
+        try { navigator.vibrate?.(10); } catch { /* sessiz */ }
+        popTileHeart(t, myHeart);
+      }
+      return;
+    }
+    lastTapIdx = idx;
+    lastTapAt = now;
+    clearTimeout(tapTimer);
+    tapTimer = window.setTimeout(() => {
+      lastTapIdx = -1;
+      openViewer(idx);
+    }, 240);
   });
 
   // ---------------- OYNATICI ----------------
@@ -394,7 +448,7 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
 
   let unsub: (() => void) | undefined;
   const closeAll = () => {
-    closeReactPop(); clearHold();
+    closeReactPop(); clearHold(); clearTimeout(tapTimer);
     unsub?.(); io?.disconnect(); live.forEach((_, t) => unmountThumb(t));
     if (!rm) root.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(30px)' }], { duration: 260, easing: 'ease-in' }).onfinish = () => root.remove();
     else root.remove();
