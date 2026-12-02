@@ -1,5 +1,7 @@
 // REELS KUTUMUZ — sadece reels göndermek için. Sınır yok.
-// Reels uygulamanın İÇİNDE oynar; Instagram asla açılmaz (iframe sandbox: popup/top-navigation izni yok).
+// Kutu reels'in KAPAĞINI uygulama içinde gösterir (Instagram'ın gömülü kartı, dokunuşa kapalı).
+// iPhone'da gömülü oynatıcı videoyu içeride oynatmaz; bu yüzden kapağa / "Instagram'da izle" butonuna basınca Instagram açılır (kullanıcı seçimi).
+// Instagram yalnızca bu açık dokunuşla açılır; iframe'in kendisi sandbox'lı ve tıklanamaz.
 // Arka uç bir "api" nesnesiyle verilir (production: src/lib/reels.ts, prototip: app/reelsApi.ts).
 import { lilyBloom } from './lily';
 import { raspberry } from './art';
@@ -21,6 +23,7 @@ export function parseReel(text: string): string | null {
   return m ? m[1] : null;
 }
 // Instagram'ın gömülü oynatıcısı. "/embed/" = altyazısız sade görünüm.
+export const permalink = (code: string) => `https://www.instagram.com/reel/${encodeURIComponent(code)}/`;
 export const embedUrl = (code: string) => `https://www.instagram.com/reel/${encodeURIComponent(code)}/embed/`;
 // Gömülü sayfanın üst şeridini (profil adı, "Profili gör") kırpmak için. Gerçek telefonda deneyip ayarlanmalı.
 const CROP_TOP = 56, CROP_BOTTOM = 0;
@@ -89,15 +92,55 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
       return;
     }
     list.innerHTML = items.map((it, i) => `
-      <button type="button" class="rb-tile ${it.mine ? 'mine' : 'theirs'} ${!it.mine && !it.seen ? 'new' : ''}" data-i="${i}">
+      <div role="button" tabindex="0" class="rb-tile ${it.mine ? 'mine' : 'theirs'} ${!it.mine && !it.seen ? 'new' : ''}" data-i="${i}">
         <span class="rb-tile-bg"></span>
         <span class="rb-tile-deco">${it.mine ? raspberry(14) : lilyBloom(30, i * 37)}</span>
         <span class="rb-play"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
         <span class="rb-who">${it.mine ? 'Senden' : o.partnerName + (isBeto ? "'dan" : "'dan")}</span>
         <span class="rb-when">${ago(it.createdAt)}${it.mine ? (it.seen ? ' · izlendi ♡' : ' · gönderildi') : ''}</span>
         ${!it.mine && !it.seen ? `<span class="rb-new">${whiteHeart(14)} yeni</span>` : ''}
-      </button>`).join('');
+      </div>`).join('');
+    observeTiles();
     if (!rm) [...list.children].forEach((c, i) => (c as HTMLElement).animate([{ opacity: 0, transform: 'translateY(10px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: Math.min(i, 10) * 35, fill: 'backwards' }));
+  };
+
+  // ---- karo önizlemeleri: reels'in KENDİ kapağı (Instagram'ın gömülü kartı, küçültülmüş ve tıklanamaz) ----
+  // Yük: sadece ekrandaki karolar yüklenir (en fazla MAX_LIVE iframe aynı anda), uzaklaşınca kaldırılır; yüklemeler aralıklı.
+  const MAX_LIVE = 6, EMBED_W = 360, EMBED_VIDEO_H = 450; // gömülü kartın video alanı 4:5
+  const live = new Map<HTMLElement, HTMLIFrameElement>();
+  const visible = new Set<HTMLElement>();
+  let io: IntersectionObserver | null = null;
+  let pumpT = 0;
+  const mountThumb = (tile: HTMLElement) => {
+    const it = items[+tile.dataset.i!]; if (!it || live.has(tile)) return;
+    const sc = tile.clientWidth / EMBED_W || 0.47;
+    const f = document.createElement('iframe');
+    f.className = 'rb-thumb';
+    f.setAttribute('sandbox', 'allow-scripts allow-same-origin'); // tıklanamaz + popup/yönlendirme yok
+    f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.setAttribute('scrolling', 'no'); f.setAttribute('referrerpolicy', 'strict-origin');
+    f.style.cssText = `width:${EMBED_W}px;height:${EMBED_VIDEO_H + CROP_TOP + 120}px;transform:translateY(${-CROP_TOP * sc}px) scale(${sc})`;
+    f.addEventListener('load', () => tile.classList.add('has-cover'));
+    f.src = embedUrl(it.code);
+    tile.querySelector('.rb-tile-bg')!.after(f);
+    live.set(tile, f);
+  };
+  const unmountThumb = (tile: HTMLElement) => {
+    const f = live.get(tile); if (!f) return;
+    f.remove(); live.delete(tile); tile.classList.remove('has-cover');
+  };
+  const pump = () => {
+    clearTimeout(pumpT);
+    const next = [...visible].find((t) => !live.has(t) && t.isConnected);
+    if (next && live.size < MAX_LIVE) { mountThumb(next); pumpT = window.setTimeout(pump, 280); }
+  };
+  const observeTiles = () => {
+    io?.disconnect(); live.forEach((_, t) => unmountThumb(t)); visible.clear();
+    io = new IntersectionObserver((es) => {
+      es.forEach((e) => { const t = e.target as HTMLElement; if (e.isIntersecting) visible.add(t); else { visible.delete(t); unmountThumb(t); } });
+      pump();
+    }, { root: root.querySelector('.rb-scroll'), rootMargin: '160px 0px' });
+    list.querySelectorAll<HTMLElement>('.rb-tile').forEach((t) => io!.observe(t));
   };
 
   const load = async () => { try { items = (await api.list()).sort((a, b) => b.createdAt - a.createdAt); } catch { /* sessiz */ } render(); };
@@ -127,6 +170,7 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') goManual(); });
   input.addEventListener('paste', () => setTimeout(() => { if (parseReel(input.value)) goManual(); }, 30));
 
+  list.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { const t = (e.target as HTMLElement).closest('.rb-tile') as HTMLElement | null; if (t) { e.preventDefault(); openViewer(+t.dataset.i!); } } });
   list.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest('.rb-tile') as HTMLElement | null;
     if (!t) return;
@@ -149,9 +193,12 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
         <div class="rv-frame">
           <div class="rv-load">${lilyBloom(64, 0, 'sway')}<span>yükleniyor…</span></div>
           <div class="rv-clip"></div>
+          <button type="button" class="rv-tap" aria-label="Instagram'da izle"></button>
           <span class="rv-crown">${crown(40)}</span>
           <span class="rv-bow">${bow(50)}</span>
         </div>
+        <button type="button" class="lp-b yes rv-open"><span class="lp-bi">${HEART_ICON}</span><span>Instagram'da izle</span><span class="lp-sp">✦</span></button>
+        <p class="rv-hint">izleyince buraya dönebilirsin 💗</p>
       </div>
       <div class="rv-nav"><button type="button" class="rv-prev" aria-label="Önceki">︿</button><button type="button" class="rv-next" aria-label="Sonraki">﹀</button></div>`;
     root.appendChild(v);
@@ -187,6 +234,14 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
       (v.querySelector('.rv-prev') as HTMLElement).classList.toggle('off', idx >= items.length - 1);
       (v.querySelector('.rv-next') as HTMLElement).classList.toggle('off', idx <= 0);
     };
+    // Instagram'ı yalnızca bu dokunuş açar (iPhone'da kurulu uygulamaya geçer). Yeni sekme + noopener: uygulamanın sayfası değişmez.
+    const openIG = () => {
+      const a = document.createElement('a');
+      a.href = permalink(items[idx].code); a.target = '_blank'; a.rel = 'noopener noreferrer';
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    (v.querySelector('.rv-tap') as HTMLElement).addEventListener('click', openIG);
+    (v.querySelector('.rv-open') as HTMLElement).addEventListener('click', openIG);
     const next = () => { if (idx > 0) { idx--; show(1); } };     // daha yeni
     const prev = () => { if (idx < items.length - 1) { idx++; show(-1); } };
     (v.querySelector('.rv-next') as HTMLElement).addEventListener('click', prev); // aşağı ok = daha eski
@@ -206,7 +261,7 @@ export function openReelsBox(api: ReelsApi, o: ReelsOpts): () => void {
 
   let unsub: (() => void) | undefined;
   const closeAll = () => {
-    unsub?.();
+    unsub?.(); io?.disconnect(); live.forEach((_, t) => unmountThumb(t));
     if (!rm) root.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(30px)' }], { duration: 260, easing: 'ease-in' }).onfinish = () => root.remove();
     else root.remove();
   };
