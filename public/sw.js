@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gk-v80';
+const CACHE_NAME = 'gk-v81';
 const SHELL_URLS = [
   '/manifest.webmanifest',
   '/icons/apple-touch-icon.png',
