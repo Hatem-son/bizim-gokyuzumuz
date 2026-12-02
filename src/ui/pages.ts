@@ -1,5 +1,7 @@
 // Yıldız açma: zarf + mühür seremonisi, mektup türleri (yazı, polaroid fotoğraf, gerçek ses oynatıcı, çizim yeniden oynatma),
 // kilitli yıldız geri sayımı ve kendi gönderdiğin yıldız görünümü.
+import { openCountdownSpecial } from './countdownPage'; // HOTFIX-49
+import { ayPhotoUrls } from '../lib/moonPhotos'; // HOTFIX-49
 import { h, $, $$, openSheet, popPage, toast, reduced, Sheet } from './ui';
 import { I, SIGN } from './icons';
 import { state, PEOPLE, Star, Who, fmtDate, untilParts, toDbWho } from './state';
@@ -848,55 +850,16 @@ export function weatherSheet(done: () => void) {
 
 /* ===================== geri sayım ===================== */
 export function openCountdown() {
-  const target = state.meetDate.getTime();
-  const start = target - 120 * 86400_000;
-  const el = h(`<div class="cdpage" role="dialog" aria-label="9 Ocak geri sayımı">
-    <button type="button" class="icon-btn" data-x aria-label="Kapat">${I.close()}</button>
-    <div class="eyebrow" style="margin-top:4px">Kavuşmamıza</div>
-    <div class="cd-ring">
-      <svg viewBox="0 0 236 236"><circle cx="118" cy="118" r="110" stroke="rgba(255,255,255,.08)" stroke-width="2" fill="none"/>
-        <circle data-arc cx="118" cy="118" r="110" stroke="var(--gold)" stroke-width="2" fill="none" stroke-linecap="round" transform="rotate(-90 118 118)" stroke-dasharray="691" stroke-dashoffset="691"/></svg>
-      <div class="in"><b class="num" data-d>0</b><div style="font:italic 500 22px var(--serif);color:var(--text-2)">gün</div></div>
-    </div>
-    <div class="cd" data-cd></div>
-    <div class="title" style="margin-top:18px;font-size:34px">9 Ocak 2027</div>
-    <div class="body" style="margin-top:4px">Cumartesi</div>
-    <div class="cd-lily" style="margin-top:auto">${lilyBloom(92, 10, 'sway')}</div>
-    <p class="center" style="font:italic 500 19px/1.35 var(--serif);color:var(--text-2);margin:6px 20px 0">Her yıldız bizi biraz daha yaklaştırıyor.</p>
-  </div>`);
-  const app = core.homeEl.parentElement!;
-  app.appendChild(el);
-  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
-  const ring = $('.cd-ring', el);
-  ring.animate([{ transform: 'scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 600, easing: 'cubic-bezier(.22,.8,.24,1)' });
-  const frac = Math.min(1, Math.max(0, (getServerNowMs() - start) / (target - start)));
-  const arc = $('[data-arc]', el) as unknown as SVGCircleElement;
-  const targetOffset = 691 * (1 - frac);
-  arc.style.transition = 'stroke-dashoffset 1.4s cubic-bezier(.22,.8,.24,1) .2s';
-  requestAnimationFrame(() => {
-    arc.style.strokeDashoffset = String(targetOffset);
-  });
-
-  const tick = () => {
-    if (document.hidden || !el.isConnected) return;
-    const p = untilParts(target);
-    $('[data-d]', el).textContent = String(p.d);
-    $('[data-cd]', el).innerHTML = (
-      [
-        ['saat', p.h],
-        ['dakika', p.m],
-        ['saniye', p.s],
-      ] as const
-    )
-      .map(([l, v]) => `<div><b>${String(v).padStart(2, '0')}</b><span>${l}</span></div>`)
-      .join('');
-  };
-  tick();
-  const iv = window.setInterval(tick, 1000);
-  $('[data-x]', el).addEventListener('click', async () => {
-    clearInterval(iv);
-    await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).finished;
-    el.remove();
+  // HOTFIX-49: özel geri sayım — gizli "ay-fotolari" fotoğraflarıyla polaroid destesi + bulanık arka plan
+  const blobs: string[] = [];
+  openCountdownSpecial({
+    target: state.meetDate.getTime(),
+    now: getServerNowMs,
+    me: state.me,
+    partnerName: PEOPLE[state.partner].name,
+    host: core.homeEl.parentElement!,
+    photos: async () => { const u = await ayPhotoUrls(); blobs.push(...u); return u; },
+    onClose: () => blobs.forEach((u) => URL.revokeObjectURL(u)),
   });
 }
 

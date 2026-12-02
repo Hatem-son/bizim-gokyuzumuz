@@ -29,3 +29,17 @@ export const moonPhotosApi: MoonPhotosApi = {
     return lastBlobUrl;
   },
 };
+
+/** Geri sayım sayfası için: klasördeki tüm fotoğraflar, oturumla indirilmiş yerel (blob:) adresler.
+ *  Çağıran sayfa kapanınca URL.revokeObjectURL ile silmeli. */
+export async function ayPhotoUrls(): Promise<string[]> {
+  const client = getSupabase();
+  if (!client) return [];
+  const list = await moonPhotosApi.list();
+  const sb = client.storage.from(BUCKET);
+  const got = await Promise.all(list.map(async (n) => {
+    const { data, error } = await sb.download(n);
+    return error || !data ? null : URL.createObjectURL(data);
+  }));
+  return got.filter((u): u is string => !!u);
+}

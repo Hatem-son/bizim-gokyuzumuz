@@ -53,7 +53,9 @@ setTimeout(() => void lazyPages(), 400); // hemen önceden ısıt
 import { runAuth, runLock, applyPersona } from './auth';
 import { maybeAskCute } from './cutePop'; // HOTFIX-34
 import { openMoon, MOON_NIGHT_MAX_DAYLIGHT } from './moonPop'; // HOTFIX-47
-import { moonPhotosApi } from '../lib/moonPhotos'; // HOTFIX-47
+import { moonPhotosApi, ayPhotoUrls } from '../lib/moonPhotos'; // HOTFIX-47/49
+import { openBirthday, birthdayHomeDecor, birthdayToday, bdaySeenKey } from './birthday'; // HOTFIX-50
+import { birthdayContent } from '../lib/birthdayContent'; // HOTFIX-50
 import { I } from './icons';
 import { registerServiceWorker } from '../lib/pwa';
 import { isSupabaseConfigured, getSessionAndProfile, inferWhoFromEmail, signOutSupabase } from '../lib/supabase';
@@ -80,6 +82,36 @@ import type { StarRecord } from '../types';
 void registerServiceWorker();
 
 const app = document.getElementById('app')!;
+
+// ---------- HOTFIX-50: 9 Ocak doğum günü ----------
+let stopBdayDecor: (() => void) | null = null;
+/** Bugün (İstanbul saatiyle) 9 Ocak ise süsü başlatır; Beto ise o yaş için ilk girişte sürprizi açar. Test: ?bday */
+function startBirthday(delay: number): boolean {
+  const test = new URLSearchParams(location.search).has('bday');
+  const age = birthdayToday(getServerNowMs()) || (test ? 20 : 0);
+  if (!age) return false;
+  const isBeto = state.me === 'beto';
+  const betoName = PEOPLE[isBeto ? state.me : state.partner].name;
+  const play = () => {
+    const blobs: string[] = [];
+    void openBirthday({
+      host: app, name: betoName, age,
+      content: birthdayContent,
+      photos: async () => { const u = await ayPhotoUrls(); blobs.push(...u); return u; },
+      onClose: () => blobs.forEach((u) => URL.revokeObjectURL(u)),
+    });
+  };
+  stopBdayDecor?.();
+  stopBdayDecor = birthdayHomeDecor(app, { isBeto, name: betoName, age, onTap: () => (isBeto ? play() : core.openCountdown()) });
+  if (isBeto) {
+    let seen = false;
+    try { seen = !!localStorage.getItem(bdaySeenKey(age)); } catch { /* yok */ }
+    if (!seen || test) {
+      setTimeout(() => { try { localStorage.setItem(bdaySeenKey(age), '1'); } catch { /* yok */ } play(); }, 1200 + delay);
+    }
+  }
+  return true;
+}
 // Çift tıklama (double-tap) ve iki parmakla yakınlaştırmayı (pinch-zoom) iOS Safari & PWA'da kesin olarak engelle
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
@@ -1166,8 +1198,10 @@ async function enterHome(preloaded = false, fadeDelay = 150) {
   app.appendChild(home);
   inHome = true;
   markUnlocked(); // ana ekrana girildi = bu oturum açıldı
+  // HOTFIX-50: 9 Ocak — doğum günü (sürpriz + gün boyu süs). O gün "tatlılık" sorusu çıkmaz.
+  const bdayOn = startBirthday(fadeDelay);
   // HOTFIX-34: ara sıra "bir tatlılık görmek ister misiniz?"
-  setTimeout(() => maybeAskCute({ me: state.me, partnerName: PEOPLE[state.partner].name }), 3200 + fadeDelay);
+  if (!bdayOn) setTimeout(() => maybeAskCute({ me: state.me, partnerName: PEOPLE[state.partner].name }), 3200 + fadeDelay);
   // HOTFIX-35: reels bildirimine basınca kutu açılsın
   if (new URLSearchParams(location.search).has('reels')) setTimeout(() => (core as any).openReels?.(), 1800 + fadeDelay);
 
