@@ -319,20 +319,24 @@ export function openDiaryJar(): void {
   let tab: 'mine' | 'partner' = 'mine';
   let pref = getSavedAtelierStyle();
 
+  const paGen = `${pa.name}'nun`;
   const el = h(`<div class="screen page jar-page">
     <div class="page-head">
       <button type="button" class="icon-btn" data-back aria-label="Geri">${I.back()}</button>
-      <div class="title" style="font-size:34px;display:flex;align-items:center;gap:8px">Anı Şişemiz ${lilyBloom(26, 12)}</div>
+      <div class="title" style="font-size:32px;display:flex;align-items:center;gap:8px">Anı Şişelerimiz ${lilyBloom(26, 12)}</div>
       <span class="grow"></span>
     </div>
 
     <div class="jar-hero">
       <div class="jar-hero-glow"></div>
-      <div class="jar-hero-btl">${seaBottleSVG(pref.bottle, isBeto, 66, 98)}</div>
+      <div class="jar-hero-btl jar-hero-pair">
+        <span class="jhb-a">${seaBottleSVG(pref.bottle, isBeto, 52, 78)}</span>
+        <span class="jhb-b">${seaBottleSVG(pref.bottle, !isBeto, 52, 78)}</span>
+      </div>
       <div class="jar-hero-tx">
-        <div class="jar-hero-k">Şişemizde</div>
+        <div class="jar-hero-k">Şişelerimizde</div>
         <div class="jar-hero-n"><b data-cnt-all>0</b><span>anı saklı</span></div>
-        <div class="jar-hero-sub"><span data-cnt-mine>0</span> senden · <span data-cnt-pa>0</span> ${pa.name}'dan</div>
+        <div class="jar-hero-sub"><span data-cnt-mine>0</span> senin şişende · <span data-cnt-pa>0</span> ${paGen} şişesinde</div>
       </div>
     </div>
 
@@ -351,7 +355,7 @@ export function openDiaryJar(): void {
   const entriesEl = $('[data-entries]', el);
 
   $('[data-seg-wrap]', el).appendChild(
-    segment(['Benim Anılarım', pa.name], 0, (i) => {
+    segment(['Benim Şişem', `${paGen} Şişesi`], 0, (i) => {
       tab = i === 1 ? 'partner' : 'mine';
       renderList();
     }),

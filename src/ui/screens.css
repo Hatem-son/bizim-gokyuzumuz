@@ -1740,6 +1740,10 @@ html.kb-open .sheet.mood-sheet .mood-picker { max-height: calc(100vh - var(--kb,
   background: radial-gradient(circle, rgba(140,180,255,.35), transparent 65%); animation: jarGlow 4.5s ease-in-out infinite; }
 @keyframes jarGlow { 50% { opacity: .55; transform: scale(1.08); } }
 .jar-hero-btl { position: relative; flex: none; width: 66px; height: 98px; display: grid; place-items: center; animation: jarBob 4s ease-in-out infinite; transform-origin: 50% 90%; }
+.jar-hero-btl.jar-hero-pair { width: 92px; height: 88px; display: flex; align-items: flex-end; justify-content: center; }
+.jar-hero-pair .jhb-a { position: relative; z-index: 2; transform: translateX(6px) rotate(-6deg); }
+.jar-hero-pair .jhb-b { position: relative; z-index: 1; transform: translateX(-6px) rotate(6deg) scale(.94); opacity: .94; }
+.jar-hero-pair .btl-bow { top: 8px; transform: scale(.54); }
 @keyframes jarBob { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-5px) rotate(3deg); } }
 .jar-hero-btl .btl-charm { display: none; }
 .jar-hero-tx { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
