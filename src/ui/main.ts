@@ -56,6 +56,7 @@ import { openMoon, MOON_NIGHT_MAX_DAYLIGHT } from './moonPop'; // HOTFIX-47
 import { moonPhotosApi, ayPhotoUrls } from '../lib/moonPhotos'; // HOTFIX-47/49
 import { openBirthday, birthdayHomeDecor, birthdayToday, bdaySeenKey } from './birthday'; // HOTFIX-50
 import { birthdayContent } from '../lib/birthdayContent'; // HOTFIX-50
+import { openKalpKalbe, HeartSync, kalpKalbeOpen, type KKPacket } from './kalpKalbe'; // HOTFIX-51
 import { I } from './icons';
 import { registerServiceWorker } from '../lib/pwa';
 import { isSupabaseConfigured, getSessionAndProfile, inferWhoFromEmail, signOutSupabase } from '../lib/supabase';
@@ -492,13 +493,28 @@ const pairRealtime = new PairRealtime({
     if (!inHome) return;
     partnerOnline(true);
     sendHeart(true);
-    toast(`${PEOPLE[state.partner].name} sana bir kalp gönderdi · sen de mumuna dokun`, I.heartFill(14), 3400);
+    toast(`${PEOPLE[state.partner].name} sana bir kalp gönderdi · sen de mumuna dokun, kalp kalbe açılsın 💞`, I.heartFill(14), 3400);
+    heartSync.partnerHeart(); // HOTFIX-51
   },
   onPartnerStarLike: (starId, kind) => {
     if (!inHome) return;
     partnerOnline(true);
     showStarLikedBanner(starId, kind);
   },
+});
+// ---------- HOTFIX-51: Kalp kalbe — ikiniz de ~12 sn içinde kalp atarsanız canlı ortak defter açılır ----------
+const heartSync = new HeartSync(() => {
+  if (!inHome || kalpKalbeOpen()) return;
+  openKalpKalbe({
+    host: app,
+    me: state.me,
+    myName: PEOPLE[state.me].name,
+    partnerName: PEOPLE[state.partner].name,
+    api: {
+      send: (p: KKPacket) => void pairRealtime.sendDiaryPacket(p as any),
+      on: (cb) => pairRealtime.onDiaryPacket((d: any) => { if (d && typeof d.t === 'string' && d.t.startsWith('kk_')) cb(d as KKPacket); }),
+    },
+  });
 });
 pairRealtime.onCollabFin = (strokes, sid, collab) => landDrawing(strokes, sid, collab);
 pairRealtime.onDrawPacket((pkt) => {
@@ -614,7 +630,7 @@ Object.assign(core, {
   markDrawSessionLanded: (sidOrStarId: string) => {
     landedDrawIds.add(sessionToStarUuid(sidOrStarId));
   },
-  onSendHeart: () => pairRealtime.sendHeart(),
+  onSendHeart: () => { pairRealtime.sendHeart(); heartSync.myHeart(); }, // HOTFIX-51
   onLikeStar: (starId: string, kind: string) => {
     pairRealtime.sendStarLike(starId, kind);
     void triggerStarLikePush(kind);
