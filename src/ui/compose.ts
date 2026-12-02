@@ -20,6 +20,7 @@ import { enqueueEncryptedStar } from '../lib/outbox';
 import { isStarHazel } from '../lib/hazel';
 import { STORAGE_KEYS, store } from '../lib/storage';
 import { loadSavedDrawingDraft, saveDrawingDraft } from './draw';
+import { askLove } from './lovePop';
 import type { StarKind } from '../types';
 
 const QUICK = ['Seni özledim', 'Günaydın', 'İyi geceler', 'Aklımdasın', 'Seni seviyorum', '9 Ocak yakında'];
@@ -470,6 +471,9 @@ export function openCompose(initial: Kind = 'text', restored?: ComposeDraft) {
     stopPreviewAudio = null;
     send.disabled = true;
     const origHtml = send.innerHTML;
+    (document.activeElement as HTMLElement | null)?.blur();
+    // aşk pop-out'u (HOTFIX-33): yıldız bırakmadan önce kullanıcı cevaplayana kadar bekler
+    await askLove('star', { me: state.me, partnerName: PEOPLE[state.partner].name, partnerColor: PEOPLE[state.partner].color });
     send.innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" style="animation:spin .8s linear infinite"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="40 20" stroke-linecap="round"/></svg><span>Gönderiliyor…</span>`;
     handingOff = true;
     // HOTFIX 23: Yük YALNIZCA seçili sekmeden (mode) kurulur; diğer sekmelerin taslakları yıldıza HİÇ girmez

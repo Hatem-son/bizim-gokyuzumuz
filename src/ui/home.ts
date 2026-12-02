@@ -1,5 +1,8 @@
+import { openReelsBox, REEL_ICON } from './reelsBox';
+import { reelsApi, countUnseenReels } from '../lib/reels';
 // Ana ekran: gökyüzü + lilyumla süslü sayaç + çentik bildirimleri + kumsalda palmiyeler ve ikimizin mumu + alt menü.
 import { h, $, toast, island } from './ui';
+import { seaState } from './beach';
 import { I, SIGN } from './icons';
 import { jarSVG, raspberry } from './art';
 import { lilyBloom } from './lily';
@@ -37,6 +40,7 @@ export function buildHome(): HTMLElement {
       <button type="button" class="icon-btn" data-arch aria-label="Yıldızlarımız">${I.archive(22)}<span class="badge hide"></span></button>
       <button type="button" class="icon-btn" data-jar aria-label="Anı şişemiz">${I.jar(22)}</button>
       <button type="button" class="btn btn-primary send" data-send>${state.me === 'beto' ? `<span class="rb">${raspberry(12)}</span>` : I.star(18)}<span>Yıldız bırak</span></button>
+      <button type="button" class="icon-btn" data-reels aria-label="Reels kutumuz">${REEL_ICON(22)}<span class="reel-badge hide"></span></button>
       <button type="button" class="icon-btn" data-set aria-label="Ayarlar">${I.gear(22)}</button>
     </nav>
   </div>`);
@@ -47,6 +51,10 @@ export function buildHome(): HTMLElement {
   $('[data-jar]', el).addEventListener('click', () => core.openJar());
   $('[data-count]', el).addEventListener('click', () => core.openArchive());
   $('[data-set]', el).addEventListener('click', () => core.openSettings());
+  const reelBadge = (n: number) => { const b = $('.reel-badge', el); b.textContent = String(n); b.classList.toggle('hide', !n); };
+  (core as any).openReels = () => openReelsBox(reelsApi, { me: state.me, partnerName: PEOPLE[state.partner].name, onUnseenChange: reelBadge });
+  $('[data-reels]', el).addEventListener('click', () => (core as any).openReels());
+  void countUnseenReels().then(reelBadge);
   $('.counter', el).addEventListener('click', () => core.openCountdown());
   $('[data-wx]', el).addEventListener('click', () => {
     const w = core.engine.weather;
@@ -72,14 +80,45 @@ export function buildHome(): HTMLElement {
 }
 
 /** Kumsal ön planı: palmiyeler + mumlar + panoramik denizde sağa-sola süzülen 2 kişisel şişe + kuma saplanmış dolu şişeler. */
-export type FgDrift = { ampX: number; speed: number; phase: number; ampY: number; baseTilt: number };
-export type FgItem = { el: HTMLElement; wx: number; w: number; shown: boolean; isBottle?: boolean; drift?: FgDrift };
+export type FgDrift = { ampX: number; speed: number; phase: number; ampY: number; baseTilt: number; meet?: number; side?: number };
+export type FgItem = { el: HTMLElement; wx: number; w: number; shown: boolean; isBottle?: boolean; drift?: FgDrift; dir?: number; sx?: number; wx2?: number; top?: number; k?: number };
 type FgHost = HTMLElement & { _items?: FgItem[]; _seaMeta?: { shoreY: number; x0: number } };
 
 function miniScrollColor(paper: DiaryEntryMeta['paperStyle']) {
   if (paper === 'straw') return { fill: '#ecc87e', stroke: '#8f6224', rim: '#fae6b8', star: false };
   if (paper === 'night') return { fill: '#1b316b', stroke: '#f0ca7a', rim: '#3251a1', star: true };
   return { fill: '#fff8fa', stroke: '#c58fa4', rim: '#ffffff', star: false };
+}
+
+/** Beto'nun şişesi: boyuna sarılı saten pembe kurdele + fiyonk (iki kulak, düğüm, balık kuyruklu uçlar) + ahududu süsü */
+function betoBow(): string {
+  const hi = '#ffc2da', mid = '#ff74a8', lo = '#d6407a';
+  return `<g class="sb-bow">
+    <path d="M20.4 13.6 Q26 16.6 31.6 13.6 L31.6 16.4 Q26 19.4 20.4 16.4 Z" fill="${mid}" stroke="${lo}" stroke-width=".5"/>
+    <path d="M20.6 14.3 Q26 17 31.4 14.3" fill="none" stroke="${hi}" stroke-width=".7" opacity=".85"/>
+    <path d="M25 13.2 C22 7.6 15.6 7.8 15.4 11.4 C15.3 14.4 21.5 15.4 25 14.2 Z" fill="${mid}" stroke="${lo}" stroke-width=".55" stroke-linejoin="round"/>
+    <path d="M27 13.2 C30 7.6 36.4 7.8 36.6 11.4 C36.7 14.4 30.5 15.4 27 14.2 Z" fill="${mid}" stroke="${lo}" stroke-width=".55" stroke-linejoin="round"/>
+    <path d="M24.4 12.8 C21.6 9.6 18.2 9.8 17.4 11.4" fill="none" stroke="${hi}" stroke-width=".7" stroke-linecap="round" opacity=".9"/>
+    <path d="M27.6 12.8 C30.4 9.6 33.8 9.8 34.6 11.4" fill="none" stroke="${hi}" stroke-width=".7" stroke-linecap="round" opacity=".9"/>
+    <path d="M25.2 15 C23.8 17.6 21.8 20 19.4 22 L21.4 22 L20.6 24.6 C23.8 22 25.6 19 26.4 15.4 Z" fill="${mid}" stroke="${lo}" stroke-width=".5" stroke-linejoin="round"/>
+    <path d="M26.8 15 C28.2 17.6 30.4 19.8 32.6 21.4 L30.6 21.6 L31.6 24 C28.4 22 26.8 19 25.8 15.4 Z" fill="${lo}" opacity=".92" stroke="${lo}" stroke-width=".4" stroke-linejoin="round"/>
+    <ellipse cx="26" cy="14" rx="2.1" ry="1.9" fill="${mid}" stroke="${lo}" stroke-width=".55"/>
+    <path d="M25 13.2 Q26 12.4 27 13.2" fill="none" stroke="#fff" stroke-width=".5" opacity=".7"/>
+    <path d="M26 16 Q26.8 18 26.6 20" fill="none" stroke="#a8325e" stroke-width=".4"/>
+    <g transform="translate(27 21.4) scale(.78)">
+      <circle cx="-1.5" cy="0" r="1.5" fill="#d81e5b"/><circle cx="1.5" cy="0" r="1.5" fill="#d81e5b"/>
+      <circle cx="0" cy="1.7" r="1.5" fill="#c4174f"/><circle cx="0" cy="-1.4" r="1.4" fill="#e23a74"/>
+      <circle cx="-.7" cy="-.5" r=".45" fill="#fff" opacity=".7"/>
+      <path d="M0 -2.4 q-2 -1.6 -3.2 -.4 q1.6 .2 3.2 .4 q1.8 -.9 3.1 -.2 q-1.4 .5 -3.1 .2z" fill="#5f8f4e"/>
+    </g>
+  </g>`;
+}
+function betoGlitter(): string {
+  return `<g class="sb-sparkles" fill="#fff">
+    <path d="M18 31 l.6 1.6 1.6 .6 -1.6 .6 -.6 1.6 -.6 -1.6 -1.6 -.6 1.6 -.6z" opacity=".85"/>
+    <path d="M33.6 38.6 l.45 1.2 1.2 .45 -1.2 .45 -.45 1.2 -.45 -1.2 -1.2 -.45 1.2 -.45z" opacity=".7"/>
+    <circle cx="20.6" cy="44" r=".5" opacity=".7"/><circle cx="31" cy="30" r=".4" opacity=".6"/>
+  </g>`;
 }
 
 function miniGlassBottleSVG(
@@ -92,7 +131,7 @@ function miniGlassBottleSVG(
   const fill = isShell
     ? 'rgba(176, 228, 248, 0.34)'
     : owner === 'beto'
-      ? 'rgba(255, 212, 232, 0.30)'
+      ? 'rgba(255, 196, 224, 0.38)'
       : 'rgba(208, 236, 255, 0.32)';
   const stroke = isShell
     ? 'rgba(222, 246, 255, 0.78)'
@@ -128,7 +167,7 @@ function miniGlassBottleSVG(
   const crystalFacets = !isShell
     ? `<path d="M21 24 L20 44 M26 22 V46 M31 24 L32 44" stroke="rgba(255,255,255,0.22)" stroke-width="0.7" stroke-dasharray="1.6 2.2"/>`
     : '';
-  const shellDecor = isShell
+  const shellDecor = isShell && owner !== 'beto'
     ? `<g transform="translate(26, 20.5)">
         <circle cx="-5.5" cy="0.5" r="1.15" fill="#fff8f0" opacity=".92"/>
         <circle cx="5.5" cy="0.5" r="1.15" fill="#fff8f0" opacity=".92"/>
@@ -144,7 +183,8 @@ function miniGlassBottleSVG(
             fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>
       ${crystalFacets}
       ${innerRolls}
-      <path d="M20.2 14.2 Q26 16.5 31.8 14.2" fill="none" stroke="${ribbon}" stroke-width="2.1" stroke-linecap="round"/>
+      ${owner === 'beto' ? betoBow() : `<path d="M20.2 14.2 Q26 16.5 31.8 14.2" fill="none" stroke="${ribbon}" stroke-width="2.1" stroke-linecap="round"/>`}
+      ${owner === 'beto' ? betoGlitter() : ''}
       ${shellDecor}
       <path d="M17.5 27 V43.5 C17.5 46 18.8 47.6 20.6 48.2" fill="none" stroke="rgba(255,255,255,0.48)" stroke-width="1.45" stroke-linecap="round"/>
       <path d="M34.5 27.5 V42" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.05" stroke-linecap="round"/>
@@ -174,29 +214,39 @@ export function syncHomeSeaBottles(fgEl: HTMLElement | null, entries: DiaryEntry
     const wrap = h(
       `<div class="fgi" style="position:absolute;left:0;top:${top}px;width:62px;will-change:transform"><div style="will-change:transform">${html}</div></div>`,
     );
-    wrap.querySelector('.sea-bottle')?.addEventListener('click', (e) => {
+    const btn = wrap.querySelector('.sea-bottle') as HTMLElement | null;
+    btn?.addEventListener('click', (e) => {
       e.stopPropagation();
-      core.openJar();
+      btn.classList.remove('tap'); void btn.offsetWidth; btn.classList.add('tap');   // sallanma + halka patlaması
+      setTimeout(() => core.openJar(), 260);
     });
-    fgEl.appendChild(wrap);
-    items.push({ el: wrap, wx, w: 62, shown: true, isBottle: true, drift });
+    btn?.addEventListener('animationend', (e) => { if ((e as AnimationEvent).animationName === 'sbTap') btn.classList.remove('tap'); });
+    fgEl.insertBefore(wrap, fgEl.firstChild);   // şişeler palmiyelerin ARKASINDA kalır (yapraklar üstlerinden geçer)
+    items.push({ el: wrap, wx, w: 62, shown: true, isBottle: true, drift, top });
   };
 
   // 1) Panoramik denizde sadece mumların yanında değil, soldan sağa geniş akıntılarla süzülen 2 kişisel cam şişe
   floating.forEach((b, idx) => {
     const wx = idx === 0 ? x0 - 245 : x0 + 235;
     const top = idx === 0 ? shoreY - 52 : shoreY - 42;
+    // İki şişe yavaşça birbirine doğru süzülür, yan yana durup (kalp çıkar) sonra ayrılır; ~65 sn'lik döngü
     const drift: FgDrift =
       idx === 0
-        ? { ampX: 138, speed: 0.24, phase: 0.4, ampY: 4.5, baseTilt: 6 }
-        : { ampX: 146, speed: 0.21, phase: 2.85, ampY: 4.5, baseTilt: -5 };
+        ? { ampX: 0, speed: 0.097, phase: 0.4, ampY: 4.5, baseTilt: 6, meet: 212, side: 1 }
+        : { ampX: 0, speed: 0.097, phase: 2.85, ampY: 4.5, baseTilt: -5, meet: 212, side: -1 };
     const ownerName = b.owner === 'beto' ? PEOPLE.beto.name : PEOPLE.ham.name;
+    const svg = miniGlassBottleSVG(b.style, b.owner, b.entries, false);
     addBottle(
       wx,
       top,
-      `<button type="button" class="sea-bottle floating owner-${b.owner}" aria-label="${ownerName} anı şişesi">
-        <span class="sb-ripple"></span>
-        ${miniGlassBottleSVG(b.style, b.owner, b.entries, false)}
+      `<button type="button" class="sea-bottle floating owner-${b.owner}${b.entries.length ? ' has-entries' : ''}" aria-label="${ownerName} anı şişesi">
+        <span class="sb-ripple"></span><span class="sb-ripple r2"></span>
+        <span class="sb-wake"></span>
+        <span class="sb-halo"></span>
+        <i class="sb-bub b1"></i><i class="sb-bub b2"></i><i class="sb-bub b3"></i>
+        <span class="sb-body">${svg}<span class="sb-glint"></span></span>
+        <span class="sb-water"></span>
+        <span class="sb-reflect" aria-hidden="true">${svg}</span>
       </button>`,
       drift,
     );
@@ -219,8 +269,8 @@ export function syncHomeSeaBottles(fgEl: HTMLElement | null, entries: DiaryEntry
     addBottle(
       x0 + dx,
       shoreY + dy,
-      `<button type="button" class="sea-bottle planted owner-${pb.owner}" style="--pt:${tilt}deg" aria-label="${ownerName} dolu şişesi">
-        <span class="sb-planted-wrap">${miniGlassBottleSVG(pb.style, pb.owner, pb.entries, true)}</span>
+      `<button type="button" class="sea-bottle planted owner-${pb.owner}" style="--pt:${tilt}deg;--pd:${(i * 0.9).toFixed(1)}s" aria-label="${ownerName} dolu şişesi">
+        <span class="sb-halo"></span><span class="sb-planted-wrap">${miniGlassBottleSVG(pb.style, pb.owner, pb.entries, true)}<span class="sb-glint" style="animation-delay:${(i * 1.7).toFixed(1)}s"></span></span>
         <span class="sb-sand-mound"></span>
       </button>`,
     );
@@ -277,7 +327,22 @@ export function buildForeground(P: number, H: number, shoreY: number, x0: number
     L2.querySelector('.jar')?.classList.add('on');
   }
   (main.firstElementChild as HTMLElement).style.position = 'relative';
-  main.firstElementChild!.append(L2, L1);
+  // Fenerler havada durmasın: ana palmiyenin tacından çıkan iki kalın dala (sap) iple SARILARAK bağlanır.
+  const limb = h(`<svg class="limbs" width="300" height="470" viewBox="0 0 300 470" aria-hidden="true" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">
+    <g fill="none" stroke-linecap="round">
+      <path d="M121 95 C150 98 176 100 194 111" stroke="var(--palm-trunk-2)" stroke-width="4.2"/>
+      <path d="M121 94 C150 96 176 98 194 109.5" stroke="var(--palm-trunk)" stroke-width="2.2"/>
+      <path d="M123 97 C126 112 134 122 146 126.5" stroke="var(--palm-trunk-2)" stroke-width="4.2"/>
+      <path d="M122.5 96 C125.5 111 133.5 121 145.5 125" stroke="var(--palm-trunk)" stroke-width="2.2"/>
+      <path d="M150 99 q4 7 3 13 M168 102 q4 6 2 12 M130 108 q-4 6 -2 13" stroke="var(--palm-leaf-2)" stroke-width="1.3"/>
+      <g stroke="var(--rope)" stroke-width="1.15">
+        <path d="M191 108.5 q3.4 -1.4 5 1.3 M190.3 111 q3.6 -1.2 5.2 1.6 M192 106.3 q3 -.8 4.4 1.6"/>
+        <path d="M143.5 124.3 q3.6 -.4 4.2 2.6 M142.6 126.8 q3.8 .2 4.5 3 M144.6 122.2 q3 -.2 3.8 2.4"/>
+      </g>
+    </g>
+    <circle cx="193.5" cy="111.4" r="1.9" fill="var(--rope)"/><circle cx="145.4" cy="127.2" r="1.9" fill="var(--rope)"/>
+  </svg>`);
+  main.firstElementChild!.append(limb, L2, L1);
   const mine = L1.querySelector('.jar') as HTMLElement, theirs = L2.querySelector('.jar') as HTMLElement;
   mine.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -295,6 +360,7 @@ export function buildForeground(P: number, H: number, shoreY: number, x0: number
   return fg;
 }
 
+let lastHeartAt = -1e9;
 /** Her karede: her öğeyi ekrana en yakın kopyasına yerleştir; yüzen şişeler akıntıyla sağa-sola süzülür. */
 export function placeForeground(fg: HTMLElement, g: { W: number; panoW: number }, scrollX: number, nowMs = performance.now()) {
   const P = g.panoW;
@@ -305,22 +371,56 @@ export function placeForeground(fg: HTMLElement, g: { W: number; panoW: number }
     let wx = it.wx;
     let bobY = 0;
     let tilt = 0;
+    let sc = 1;
     if (it.drift) {
       const d = it.drift;
-      const ph = t * d.speed + d.phase;
-      wx += Math.sin(ph) * d.ampX + Math.sin(ph * 0.47 + d.phase) * (d.ampX * 0.28);
-      bobY = Math.sin(t * 1.4 + d.phase) * d.ampY;
-      tilt = d.baseTilt + Math.cos(ph) * 6.5 + Math.sin(t * 1.25 + d.phase) * 3.2;
+      // yatay: birbirine yaklaşıp bekleyen/ayrılıp bekleyen yumuşak plato (tanh); üstüne çok yavaş bireysel gezinti
+      let k = 0;
+      if (d.meet) {
+        const sh = Math.tanh(1.8 * Math.sin(t * d.speed)) / Math.tanh(1.8);
+        k = 0.5 + 0.5 * sh;
+        wx += d.meet * k * (d.side || 1) + Math.sin(t * 0.37 + d.phase) * 14 + Math.sin(t * 0.21 + d.phase * 2) * 8;
+      } else {
+        const ph0 = t * d.speed + d.phase;
+        wx += Math.sin(ph0) * d.ampX + Math.sin(ph0 * 0.47 + d.phase) * (d.ampX * 0.28);
+      }
+      // dalga: uzun kabarma + kısa dalgacık; şişe dalganın EĞİMİNE göre yatar. Birlikteyken birbirine doğru hafifçe eğilir.
+      const sw = t * 0.9 + d.phase, ch = t * 2.1 + d.phase * 1.7;
+      const dep = Math.sin(t * 0.13 + d.phase);                          // yakın/uzak: çok hafif büyüyüp küçülür ve kayar (derinlik hissi)
+      bobY = Math.sin(sw) * d.ampY + Math.sin(ch) * d.ampY * 0.35 + dep * 3;
+      const slope = Math.cos(sw) * d.ampY * 0.9 + Math.cos(ch) * d.ampY * 0.35 * 2.1;
+      tilt = d.baseTilt * (1 - k) + (d.side || 0) * 8 * k + slope * 1.5 + Math.sin(t * 0.7 + d.phase) * 1.8;
+      sc = 0.97 + 0.05 * dep;
+      const dir = Math.cos(t * d.speed) * (d.side || 1) * (d.meet ? 1 : 1) >= 0 ? 1 : -1;
+      if (dir !== it.dir) { it.dir = dir; it.el.style.setProperty('--wk', String(dir)); }
+      // DALGAYA GÖRE: şişenin hizasından geçen kabarma onu kaldırıp burnunu çevirir; kıyıya tırmanan su onu hafifçe kıyıya iter
+      const by = (it.top ?? 0) + 31;
+      let lift = 0, pitch = 0;
+      for (const b of seaState.bands) { const dy = (b.y - by) / 16, gg = Math.exp(-dy * dy) * b.w; lift += gg; pitch += gg * dy; }
+      bobY += -lift * 4.5 + seaState.surge * 5 + seaState.rise * 1.5;
+      tilt += pitch * 5 - seaState.surge * 2;
+      it.k = k; it.wx2 = wx;
     }
     const cx = wx + it.w / 2 - scrollX;
     const x = cx - P * Math.round((cx - g.W / 2) / P) - it.w / 2;
+    it.sx = x;
     const on = x > -it.w - 60 && x < g.W + 60;
     if (on !== it.shown) { it.el.style.display = on ? '' : 'none'; it.shown = on; }
     if (on) {
       it.el.style.transform = it.drift
-        ? `translate3d(${x.toFixed(1)}px,${bobY.toFixed(1)}px,0) rotate(${tilt.toFixed(2)}deg)`
+        ? `translate3d(${x.toFixed(1)}px,${bobY.toFixed(1)}px,0) rotate(${tilt.toFixed(2)}deg) scale(${sc.toFixed(3)})`
         : `translate3d(${x.toFixed(1)}px,0,0)`;
     }
+  }
+  // Tatlı dokunuş: iki şişe yan yana geldiğinde aralarında küçük bir kalp yükselir (8 sn'de bir)
+  const fl = items.filter((i) => i.drift?.meet && i.shown && i.sx != null);
+  if (fl.length === 2 && (fl[0].k ?? 0) > 0.93 && nowMs - lastHeartAt > 8000) {
+    lastHeartAt = nowMs;
+    const mx = (fl[0].sx! + fl[1].sx!) / 2 + fl[0].w / 2;
+    const top = (parseFloat(fl[0].el.style.top) || 0) - 14;
+    const hs = h(`<span class="sb-heart" style="left:${mx.toFixed(0)}px;top:${top.toFixed(0)}px"><svg viewBox="0 0 24 22" width="15" height="14"><path d="M12 21C5 15 1 11.5 1 7a5.2 5.2 0 0 1 9.6-2.8L12 6l1.4-1.8A5.2 5.2 0 0 1 23 7c0 4.5-4 8-11 14z" fill="#ff7aa8" stroke="#ffd1e1" stroke-width="1"/></svg></span>`);
+    fg.appendChild(hs);
+    hs.addEventListener('animationend', () => hs.remove());
   }
 }
 
@@ -501,3 +601,36 @@ export function bigHeart() {
   ).finished.then(() => el.remove());
 }
 
+
+/** Açılışta fenerler: mum, palmiye dalındaki düğümden İPİYLE BİRLİKTE aşağı iner (ip açılır, mum ucunda gelir),
+ *  hafifçe yaylanır, sallanır ve ışığı yanar. İp asla tek başına havada görünmez. */
+export function dropLanterns(delay = 0) {
+  const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll<HTMLElement>('#fgWrap .lantern').forEach((ln, i) => {
+    const rope = ln.querySelector<SVGSVGElement>('.rope');
+    const jar = ln.querySelector<HTMLElement>('.jar');
+    if (!rope || !jar) return;
+    const R = parseFloat(rope.getAttribute('height') || '70') - 14;
+    const d = delay + i * 260;
+    if (rm) { ln.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: d, fill: 'backwards' }); return; }
+    const DUR = 1500, ease = 'cubic-bezier(.33,.72,.3,1)';
+    // ip yukarıdan aşağı "açılır"
+    rope.animate([{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)' }], { duration: DUR * 0.8, delay: d, easing: ease, fill: 'backwards' });
+    // mum ipin ucunda iner, sonda ipin esnemesiyle hafifçe yaylanır
+    jar.animate([
+      { transform: `translateY(${-R - 6}px) scale(.78)`, opacity: 0 },
+      { opacity: 1, offset: 0.15 },
+      { transform: 'translateY(6px) scale(.78)', offset: 0.72 },
+      { transform: 'translateY(-2px) scale(.78)', offset: 0.88 },
+      { transform: 'translateY(0) scale(.78)', opacity: 1 },
+    ], { duration: DUR, delay: d, easing: ease, fill: 'backwards' });
+    // indikten sonra dal düğümünden küçük bir sarkaç
+    ln.animate([
+      { transform: 'rotate(0deg)' }, { transform: 'rotate(5deg)', offset: 0.25 }, { transform: 'rotate(-3deg)', offset: 0.55 },
+      { transform: 'rotate(1.4deg)', offset: 0.8 }, { transform: 'rotate(0deg)' },
+    ], { duration: 1900, delay: d + DUR * 0.7, easing: 'ease-in-out' });
+    // mum yanar: önce sönük, sonra parlayıp normale döner
+    jar.animate([{ filter: 'brightness(.35) saturate(.6)' }, { filter: 'brightness(.45) saturate(.6)', offset: 0.55 }, { filter: 'brightness(1.45) saturate(1.1)', offset: 0.78 }, { filter: 'none' }],
+      { duration: DUR + 900, delay: d, easing: 'ease-out', fill: 'backwards' });
+  });
+}

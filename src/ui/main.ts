@@ -1,6 +1,7 @@
 import './fonts';
 import './style.css';
 import './screens.css';
+import './prenses.css'; // HOTFIX-36: Beto prenses teması (en sonda)
 
 import { Engine } from '../gokyuzu/engine';
 import { makeGeom, skyToScreen, wrapX, mod } from '../gokyuzu/skyGeom';
@@ -33,6 +34,7 @@ import {
   showStarLikedBanner,
   sendHeart,
   partnerOnline,
+  dropLanterns,
 } from './home';
 import { triggerStarLikePush } from '../lib/push';
 import { fetchDiaryJar, type DiaryEntryMeta } from '../lib/diary';
@@ -50,11 +52,12 @@ const openSettings = () => void lazyPages().then((m) => m.openSettings());
 const openCountdown = () => void lazyPages().then((m) => m.openCountdown());
 setTimeout(() => void lazyPages(), 400); // hemen önceden ısıt
 import { runAuth, runLock, applyPersona } from './auth';
+import { maybeAskCute } from './cutePop'; // HOTFIX-34
 import { I } from './icons';
 import { registerServiceWorker } from '../lib/pwa';
 import { isSupabaseConfigured, getSessionAndProfile, inferWhoFromEmail, signOutSupabase } from '../lib/supabase';
 import { loadSavedKey, clearActiveKey } from '../lib/crypto';
-import { hasBiometric, BACKGROUND_LOCK_MS } from '../lib/lock';
+// HOTFIX-37: arka plan kilidi kaldırıldı (lib/lock'tan hasBiometric/BACKGROUND_LOCK_MS artık kullanılmıyor)
 import { STORAGE_KEYS, store } from '../lib/storage';
 import {
   fetchAllStars,
@@ -1090,12 +1093,32 @@ function ensureRealtimeStarted() {
   });
 }
 
+// HOTFIX-37: Face ID / şifre SADECE ilk girişte sorulur.
+// Uygulama arka plana atılınca, telefon kilitlenince ya da iOS uygulamayı arkada kapatıp yeniden yükleyince TEKRAR sorulmaz.
+// Uygulama app switcher'dan tamamen kapatılıp uzun süre sonra açılınca sorulur.
+const UNLOCK_KEY = 'gk.unlocked';
+const LAST_ACTIVE_KEY = 'gk.lastActive';
+const RESUME_GRACE_MS = 10 * 60_000; // iOS'un arkada sessizce kapattığı PWA'yı "ilk giriş" sayma penceresi
+function markUnlocked() {
+  try { sessionStorage.setItem(UNLOCK_KEY, '1'); localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now())); } catch { /* yok */ }
+}
+function alreadyUnlocked(): boolean {
+  try {
+    if (sessionStorage.getItem(UNLOCK_KEY) === '1') return true;
+    const last = Number(localStorage.getItem(LAST_ACTIVE_KEY) || 0);
+    return last > 0 && Date.now() - last < RESUME_GRACE_MS;
+  } catch { return false; }
+}
+const touchActive = () => { try { if (sessionStorage.getItem(UNLOCK_KEY) === '1') localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now())); } catch { /* yok */ } };
+window.setInterval(() => { if (!document.hidden) touchActive(); }, 30_000);
+window.addEventListener('pagehide', touchActive);
+
 async function resolveBootMode(): Promise<'auth' | 'lock' | 'home'> {
   const hasKey = await loadSavedKey();
   if (!isSupabaseConfigured) {
     const savedMe = store.get<string | null>(STORAGE_KEYS.me, null);
     if (!savedMe || !hasKey) return 'auth';
-    return state.settings.faceId ? 'lock' : 'home';
+    return state.settings.faceId && !alreadyUnlocked() ? 'lock' : 'home';
   }
   const { session, profile, networkFailed } = await getSessionAndProfile();
   if (profile?.who) {
@@ -1106,7 +1129,7 @@ async function resolveBootMode(): Promise<'auth' | 'lock' | 'home'> {
   }
   if (!session && !networkFailed) return 'auth';
   if (!hasKey) return 'auth';
-  return state.settings.faceId ? 'lock' : 'home';
+  return state.settings.faceId && !alreadyUnlocked() ? 'lock' : 'home';
 }
 
 async function enterHome(preloaded = false, fadeDelay = 150) {
@@ -1120,13 +1143,19 @@ async function enterHome(preloaded = false, fadeDelay = 150) {
   // Animasyonun ÜSTÜNE hiçbir şey binmez: selam yazısı, kaydırma ipucu, tek tek kayan sayaç/dock, açılan zambak, yanıp sönen yıldız YOK.
   // Arayüz (sayaç, hava, dock, zambak) kamera yerleşirken TEK parça hâlinde, sade bir solmayla görünür.
   $('#fgWrap').classList.remove('pre');
-  [...document.querySelectorAll('#fgWrap .jar.mine, #fgWrap .sea-bottle')].forEach((j) =>
+  dropLanterns(fadeDelay); // HOTFIX-37: mum ipiyle birlikte dalından iner (ip tek başına havada görünmez)
+  [...document.querySelectorAll('#fgWrap .sea-bottle')].forEach((j) =>
     (j as HTMLElement).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: fadeDelay, easing: 'ease-out', fill: 'backwards' })
   );
 
   home = buildHome();
   app.appendChild(home);
   inHome = true;
+  markUnlocked(); // ana ekrana girildi = bu oturum açıldı
+  // HOTFIX-34: ara sıra "bir tatlılık görmek ister misiniz?"
+  setTimeout(() => maybeAskCute({ me: state.me, partnerName: PEOPLE[state.partner].name }), 3200 + fadeDelay);
+  // HOTFIX-35: reels bildirimine basınca kutu açılsın
+  if (new URLSearchParams(location.search).has('reels')) setTimeout(() => (core as any).openReels?.(), 1800 + fadeDelay);
 
   hint = new SwipeHint(home, PEOPLE[state.me].color); // yalnızca kullanıcı kaydırınca görünür
   prog();
@@ -1307,13 +1336,9 @@ document.addEventListener('visibilitychange', () => {
     const awayMs = hiddenAt ? Date.now() - hiddenAt : 0;
     hiddenAt = 0;
     void syncOfflineAndOutbox();
-    if (inHome && awayMs >= BACKGROUND_LOCK_MS && state.settings.faceId && hasBiometric()) {
-      inHome = false;
-      runLock(app, () => {
-        inHome = true;
-        ensureRealtimeStarted();
-      });
-    } else if (inHome) {
+    void awayMs; // HOTFIX-37: arka plandan dönüşte Face ID/şifre SORULMAZ (eski: BACKGROUND_LOCK_MS sonra kilit)
+    touchActive();
+    if (inHome) {
       ensureRealtimeStarted();
     }
   }

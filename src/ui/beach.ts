@@ -11,6 +11,13 @@ const parse = (c: string): RGB => (c.match(/\d+/g) ?? ['0', '0', '0']).slice(0, 
 const mix = (a: RGB, b: RGB, t: number): RGB => a.map((v, i) => v + (b[i] - v) * t) as RGB;
 const css = (c: RGB, a = 1) => `rgba(${c.map((v) => Math.round(v)).join(',')},${a})`;
 
+/** Deniz kabarma/dalga durumu (home.ts'deki yüzen şişelerin dalgayla kalkıp inmesi için). */
+export const seaState: { bands: { y: number; w: number }[]; surge: number; rise: number } = {
+  bands: [],
+  surge: 0,
+  rise: 0,
+};
+
 /** x yakınında kenara düşen öğeyi karşı kenara da kopyala (kesintisiz döşeme). */
 function wrapCopies(x: number, P: number, m: number) { const a = [x]; if (x < m) a.push(x + P); if (x > P - m) a.push(x - P); return a; }
 
@@ -402,12 +409,14 @@ export class Beach {
     // kabarmalar (swell): ince çizgi DEĞİL, geniş yumuşak bantlar; sırt göğü yansıtır, arkası koyu çukur; boyunca yer yer kesilir
     const T = 6.5, ph = (t % T) / T, cyc = Math.floor(t / T);
     const sw = this.swellColors(hor, top, deep, day);
+    seaState.bands.length = 0;
     for (let n = 0; n < 4; n++) {
       const p = (ph + n / 4) % 1, pe = Math.pow(p, 1.8);
       const y = horizonY + 2 + (shore - horizonY - 4) * pe, k = pe;
       if (k < 0.06) continue;
       const th = 1 + 9 * k * (1 + 0.6 * wk), amp = (0.5 + 3 * k) * (1 + wk);
       const fade = p > 0.93 ? (1 - p) / 0.07 : 1;
+      seaState.bands.push({ y, w: fade * Math.min(1, k * 1.4) });
       // boyunca yer yer kesilen yumuşak bant: alfa yatay gradyanla verilir (blok/tuğla görüntüsü yok)
       const ag = (col: RGB, amax: number) => {
         const gr = c.createLinearGradient(0, 0, W, 0);
@@ -512,6 +521,8 @@ export class Beach {
     // 2) kıyıda kırılan dalga: köpük patlaması + kuma tırmanan su (swash) + geri çekilme (backwash)
     //    ph 0.00–0.38 tırmanış (hızlı başlar, yavaşlar), 0.38–0.95 geri çekilme, sonra kısa bekleme
     const up = ph < 0.38 ? 1 - Math.pow(1 - ph / 0.38, 3) : ph < 0.95 ? 1 - Math.pow((ph - 0.38) / 0.57, 1.6) : 0;
+    seaState.surge = up;
+    seaState.rise = Math.sin(ph * Math.PI * 2);
     const maxReach = reachOf(cyc);
     const edge = (x: number) => shore + 2 + up * maxReach + Math.sin(fq(0.04) * x + t * 0.5) * (2 + 3 * up) + Math.sin(fq(0.013) * x - 1.3) * 5 * up;
     // ---- dalga izleri: her dalganın ulaştığı en uç çizgide köpük kalıntısı + koyu ıslak çizgi kalır, ~40 sn'de silinir

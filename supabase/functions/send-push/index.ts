@@ -277,6 +277,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return json(res, 200, corsHeaders);
     }
 
+    if (body.mode === 'reel') {
+      const res = await sendToProfile(admin, recipient, {
+        title: `${senderName} sana bir reels attı 🎬`,
+        body: 'Reels kutuna bak 💗',
+        url: '/?reels=1',
+      });
+      return json(res, 200, corsHeaders);
+    }
+
     // Bildirimde yalnızca "Bir yıldızın var" yazar, başka hiçbir şey yazmaz
     const res = await sendToProfile(admin, recipient, {
       title: 'Bir yıldızın var',

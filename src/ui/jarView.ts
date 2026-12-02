@@ -6,6 +6,7 @@ import { raspberry } from './art';
 import { lilyBloom } from './lily';
 import { state, PEOPLE, toDbWho } from './state';
 import { core } from './core';
+import { askLove } from './lovePop';
 import { toBase64, fromBase64 } from '../lib/crypto';
 import { VoiceRecorder, detectAudioMime, type RecordedVoice } from '../lib/media';
 import {
@@ -1266,6 +1267,8 @@ export function openDiaryJar(): void {
       const text = ta.value.trim();
       if (!text && !attachedPhoto && !attachedVoice) return;
       sealBtn.disabled = true;
+      // aşk pop-out'u: kullanıcı cevaplayana kadar bekler
+      await askLove('memory', { me: state.me, partnerName: PEOPLE[state.partner].name });
       const paperEl = $('.v-paper', body);
       const fromRect = paperEl.getBoundingClientRect();
       ta.blur();
