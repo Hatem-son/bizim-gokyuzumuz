@@ -508,14 +508,27 @@ const pairRealtime = new PairRealtime({
 const NEW_WHITE_STAR_SINCE_MS = Date.parse('2026-12-09T00:00:00+03:00');
 let syncingStar = false;
 
-/** İkiniz 12 sn içinde mumlarınıza dokunduğunuzda gökyüzüne tek bir ortak beyaz yıldız bırakır. */
+function istanbulDayKey(ms: number): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Istanbul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(ms));
+  const y = parts.find((p) => p.type === 'year')?.value ?? '2026';
+  const m = parts.find((p) => p.type === 'month')?.value ?? '12';
+  const d = parts.find((p) => p.type === 'day')?.value ?? '09';
+  return `${y}-${m}-${d}`;
+}
+
+/** İkiniz 12 sn içinde mumlarınıza dokunduğunuzda o gün için gökyüzüne tek bir sade beyaz yıldız bırakır (mesaj yok). */
 async function leaveSyncedMomentStar(): Promise<void> {
   if (!inHome || syncingStar) return;
   syncingStar = true;
   try {
     const srvNow = getServerNowMs();
-    const bucket = Math.floor(srvNow / 30_000);
-    const deterministicId = sessionToStarUuid(`sync-moment-${bucket}`);
+    const dayKey = istanbulDayKey(srvNow);
+    const deterministicId = sessionToStarUuid(`sync-day-${dayKey}`);
     if (state.stars.some((s) => s.id === deterministicId)) return;
 
     const target = freeSpot();
@@ -524,13 +537,12 @@ async function leaveSyncedMomentStar(): Promise<void> {
     const starY = target.y;
     const xPct = Math.max(0.05, Math.min(99.95, (starX / P) * 100));
     const yPct = Math.max(2, Math.min(96, ((starY - 70) / Math.max(1, HORIZON - 130)) * 100));
-    const text = 'Aynı anda aynı gökyüzünün altında buluştuk 🤍';
 
     const env = await prepareEncryptedStar({
       id: deterministicId,
       from: toDbWho(state.me),
       kind: 'note',
-      data: { text, subkind: 'text' },
+      data: { text: '', subkind: 'text' },
       pos: { x: xPct, y: yPct },
       once: false,
       unlockAt: null,
@@ -554,9 +566,9 @@ async function leaveSyncedMomentStar(): Promise<void> {
         id: env.id,
         from: state.me,
         kind: 'text',
-        text,
+        text: '',
         createdAt,
-        opened: false,
+        opened: true,
         x: starX,
         y: starY,
         visible: true,
@@ -567,15 +579,8 @@ async function leaveSyncedMomentStar(): Promise<void> {
     fx.land(target, { now: performance.now(), tint: '#ffffff' });
     engine.busy(2400);
     core.refreshHome();
-    island({
-      avatar: I.starFill(18),
-      color: '#ffffff',
-      title: 'Gökyüzüne yeni bir yıldız doğdu ✨',
-      sub: 'Aynı anda buluştunuz 🤍',
-      ms: 3600,
-    });
   } catch {
-    toast('Yıldız bırakılamadı, tekrar dene', I.info(14), 2600);
+    // sessiz
   } finally {
     syncingStar = false;
   }
@@ -789,8 +794,9 @@ engine.add((now, dt, s) => {
     skyCss.hor = cs.getPropertyValue('--sky-hor') || skyCss.hor;
     skyCss.top = cs.getPropertyValue('--sky-top') || skyCss.top;
     overlayOpen = Boolean(app.querySelector('.sheet,.page,.board,.watch,.auth,.cdpage'));
+    const fullPageOpen = Boolean(app.querySelector('.page,.cdpage,.bd-wrap'));
     partnerLit = Boolean(fg?.querySelector('.lantern.partner.on'));
-    engine.throttle = overlayOpen ? 28 : 0; // sayfa/sheet açıkken arka plan ~30 fps (her 2 karede 1)
+    engine.throttle = fullPageOpen ? 500 : overlayOpen ? 60 : 0; // tam sayfa açıkken arka plan dinlenir (ısınmayı azaltır)
   }
   updateFlora(s.daylight);
 
@@ -868,18 +874,16 @@ engine.add((now, dt, s) => {
   if (starsShown) {
     const srvNow = getServerNowMs();
     const exposure = sky.intro.stars[0] ?? 1;
-    let hasUnreadVisible = false;
     for (const t of state.stars) {
       if (!t.visible) continue;
       const pos = computeStarScreenPos(t, sx, moonPos);
       if (pos.x < -30 || pos.x > W + 30) continue;
       const altDeg = (HORIZON - pos.y) / geom.pxPerDeg;
       const ext = clamp(altDeg / 14) * 0.72 + 0.28;
-      const unread = t.from === state.partner && !t.opened && !(t.unlockAt && t.unlockAt > srvNow);
-      if (unread) hasUnreadVisible = true;
-      const isWhiteNew = !t.opened || t.createdAt >= NEW_WHITE_STAR_SINCE_MS;
+      const isSilentWhite = t.createdAt >= NEW_WHITE_STAR_SINCE_MS;
+      const unread = !isSilentWhite && t.from === state.partner && !t.opened && !(t.unlockAt && t.unlockAt > srvNow);
       drawUserStar(starsCtx, pos.x, pos.y, t.id, now, {
-        tint: isWhiteNew ? '#ffffff' : PEOPLE[t.from].color,
+        tint: isSilentWhite || !t.opened ? '#ffffff' : PEOPLE[t.from].color,
         daylight: s.daylight,
         arrivedAt: t.arrivedAt,
         unread,
@@ -888,7 +892,6 @@ engine.add((now, dt, s) => {
         exposure,
       });
     }
-    if (hasUnreadVisible && !reduceMotion) engine.busy(200);
   }
 
   if (ocean.frame(now, sx, s.daylight, reduceMotion)) engine.busy(200);
@@ -991,9 +994,10 @@ function tapSky(e: PointerEvent) {
     if (d < bd) { bd = d; best = t; bestPos = pos; }
   }
   if (best) {
-    fx.land(bestPos, { now: performance.now() - 700, tint: PEOPLE[best.from].color });
+    const isSilentWhite = best.createdAt >= NEW_WHITE_STAR_SINCE_MS;
+    fx.land(bestPos, { now: performance.now() - 700, tint: isSilentWhite ? '#ffffff' : PEOPLE[best.from].color });
     engine.busy(800);
-    core.openStar(best);
+    if (!isSilentWhite) core.openStar(best);
   }
 }
 
