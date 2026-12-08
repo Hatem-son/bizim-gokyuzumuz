@@ -1125,3 +1125,15 @@ export function subscribeStarsRealtime(
     cleanupChannel();
   };
 }
+
+/** Belirli bir tarih aralığındaki test yıldızlarını Supabase'ten temizlemeyi dener (RLS izin veriyorsa). */
+export async function purgeStarsInRange(startIso: string, endIso: string): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  const sb = getSupabase();
+  if (!sb) return;
+  try {
+    await sb.from('stars').delete().gte('created_at', startIso).lt('created_at', endIso);
+  } catch {
+    // RLS izin vermiyorsa sessizce geç (istemci filtresi yine gizler)
+  }
+}

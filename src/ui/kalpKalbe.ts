@@ -26,17 +26,50 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const HEART = (c: string, s = 40) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.9 1.2 5.4 3.1 1.5-1.9 3.3-3.1 5.4-3.1 3.6 0 5.7 3.7 4.2 7.2C19.5 16.4 12 21 12 21z" fill="${c}"/></svg>`;
 
-/** iki kalbin aynı anda atıldığını yakalar (her iki tarafta da bağımsız çalışır) */
+/** iki kalbin aynı anda atıldığını yakalar (spam korumalı + en az 1 saat arayla tetiklenir) */
+const SPAM_WINDOW_MS = 25_000;
+const SPAM_MAX_TAPS = 3; // 25 sn içinde 3+ kez basılıyorsa spam say, senkronu tetikleme
+const SYNC_COOLDOWN_MS = 60 * 60 * 1000; // en az 1 saat
+const SYNC_KEY = 'gk.lastHeartSyncAt';
+
 export class HeartSync {
   private mine = 0;
   private theirs = 0;
   private lastOpen = 0;
-  constructor(private onBoth: () => void) {}
-  myHeart(now = Date.now()) { this.mine = now; this.check(now); }
-  partnerHeart(now = Date.now()) { this.theirs = now; this.check(now); }
+  private myTaps: number[] = [];
+  private theirTaps: number[] = [];
+  constructor(private onBoth: () => void) {
+    try {
+      const saved = Number(localStorage.getItem(SYNC_KEY) || '0');
+      if (Number.isFinite(saved)) this.lastOpen = saved;
+    } catch { /* yok */ }
+  }
+  private recordTap(list: number[], now: number): boolean {
+    while (list.length && now - list[0] > SPAM_WINDOW_MS) list.shift();
+    list.push(now);
+    return list.length >= SPAM_MAX_TAPS;
+  }
+  myHeart(now = Date.now()) {
+    if (this.recordTap(this.myTaps, now)) { this.mine = 0; return; }
+    this.mine = now;
+    this.check(now);
+  }
+  partnerHeart(now = Date.now()) {
+    if (this.recordTap(this.theirTaps, now)) { this.theirs = 0; return; }
+    this.theirs = now;
+    this.check(now);
+  }
   private check(now: number) {
-    if (this.mine && this.theirs && Math.abs(this.mine - this.theirs) <= KK_WINDOW_MS && now - this.lastOpen > 20_000) {
-      this.lastOpen = now; this.mine = 0; this.theirs = 0;
+    if (
+      this.mine &&
+      this.theirs &&
+      Math.abs(this.mine - this.theirs) <= KK_WINDOW_MS &&
+      now - this.lastOpen >= SYNC_COOLDOWN_MS
+    ) {
+      this.lastOpen = now;
+      this.mine = 0;
+      this.theirs = 0;
+      try { localStorage.setItem(SYNC_KEY, String(now)); } catch { /* yok */ }
       this.onBoth();
     }
   }

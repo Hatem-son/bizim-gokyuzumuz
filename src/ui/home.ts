@@ -340,8 +340,12 @@ export function buildForeground(P: number, H: number, shoreY: number, x0: number
   </svg>`);
   main.firstElementChild!.append(limb, L2, L1);
   const mine = L1.querySelector('.jar') as HTMLElement, theirs = L2.querySelector('.jar') as HTMLElement;
+  let lastMineTapMs = 0;
   mine.addEventListener('click', (e) => {
     e.stopPropagation();
+    const now = Date.now();
+    if (now - lastMineTapMs < 2500) return; // hızlı spam dokunuşlarını yoksay
+    lastMineTapMs = now;
     sendHeart(false);
     core.onSendHeart();
   });
@@ -548,8 +552,28 @@ export function showStarLikedBanner(starId: string, kind: string) {
   window.setTimeout(() => void dismiss(), 6200);
 }
 
-/* ---------- kalp: mumdan kalp yükselir; ikiniz 5 sn içinde dokunursanız büyük kalp ---------- */
+/* ---------- kalp: mumdan kalp yükselir; ikiniz aynı anda dokunursanız büyük kalp (spam korumalı, en az 1 saatte 1) ---------- */
 let lastMine = 0, lastPartner = 0;
+let lastBigHeartAt = 0;
+let bigHeartRunning = false;
+const myHeartTaps: number[] = [];
+const partnerHeartTaps: number[] = [];
+const BIG_HEART_COOLDOWN_MS = 60 * 60 * 1000; // 1 saat
+const BIG_HEART_KEY = 'gk.lastBigHeartAt';
+const HEART_SPAM_WINDOW_MS = 25_000;
+const HEART_SPAM_LIMIT = 3; // 25 sn içinde 3+ kalp = spam, sayma
+
+try {
+  const saved = Number(localStorage.getItem(BIG_HEART_KEY) || '0');
+  if (Number.isFinite(saved)) lastBigHeartAt = saved;
+} catch { /* yok */ }
+
+function isHeartSpam(list: number[], now: number): boolean {
+  while (list.length && now - list[0] > HEART_SPAM_WINDOW_MS) list.shift();
+  list.push(now);
+  return list.length >= HEART_SPAM_LIMIT;
+}
+
 export function sendHeart(fromPartner = false) {
   if (!core.homeEl) return;
   const jar = document.querySelector(fromPartner ? '.jar.partner' : '.jar.mine') as HTMLElement | null;
@@ -566,10 +590,26 @@ export function sendHeart(fromPartner = false) {
     { transform: `translate(${drift}px,-170px) scale(.9) rotate(${drift / 5}deg)`, opacity: 0.9, offset: 0.7 },
     { transform: `translate(${drift * 1.3}px,-250px) scale(.7)`, opacity: 0 },
   ], { duration: 2800, easing: 'cubic-bezier(.25,.6,.3,1)' }).finished.then(() => el.remove());
+
   const now = Date.now();
+  const spamming = isHeartSpam(fromPartner ? partnerHeartTaps : myHeartTaps, now);
+  if (spamming) {
+    if (fromPartner) lastPartner = 0; else lastMine = 0;
+    return;
+  }
   if (fromPartner) lastPartner = now; else lastMine = now;
-  if (lastMine && lastPartner && Math.abs(lastMine - lastPartner) < 5000) {
+
+  if (
+    lastMine &&
+    lastPartner &&
+    Math.abs(lastMine - lastPartner) < 12_000 &&
+    !bigHeartRunning &&
+    now - lastBigHeartAt >= BIG_HEART_COOLDOWN_MS
+  ) {
     lastMine = lastPartner = 0;
+    lastBigHeartAt = now;
+    bigHeartRunning = true;
+    try { localStorage.setItem(BIG_HEART_KEY, String(now)); } catch { /* yok */ }
     setTimeout(bigHeart, 600);
   } else if (!fromPartner) {
     toast(`${PEOPLE[state.partner].name} kalbini görecek`, I.heartFill(14), 1800);
@@ -577,7 +617,7 @@ export function sendHeart(fromPartner = false) {
 }
 
 export function bigHeart() {
-  if (!core.homeEl) return;
+  if (!core.homeEl) { bigHeartRunning = false; return; }
   const el = h(`<div style="position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none">
     <div style="color:#fff;position:relative">${I.heartFill(120)}<div style="position:absolute;inset:0;color:var(--partner);opacity:.55;transform:translate(10px,6px) scale(.9)">${I.heartFill(120)}</div></div>
     <div class="h2" style="margin-top:14px;text-shadow:0 2px 20px rgba(0,0,0,.4)">Aynı anda düşündük</div></div>`);
@@ -594,7 +634,10 @@ export function bigHeart() {
   (el.lastElementChild as HTMLElement).animate(
     [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none', offset: 0.3 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
     { duration: 3400 }
-  ).finished.then(() => el.remove());
+  ).finished.then(() => {
+    el.remove();
+    bigHeartRunning = false;
+  });
 }
 
 

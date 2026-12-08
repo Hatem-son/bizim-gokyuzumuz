@@ -73,6 +73,7 @@ import {
   uploadPreparedStar,
   decryptStarPayload,
   sessionToStarUuid,
+  purgeStarsInRange,
   OfflineNetworkError,
   isOfflineLikeError,
 } from '../lib/stars';
@@ -493,6 +494,9 @@ const pairRealtime = new PairRealtime({
   },
   onPartnerHeart: () => {
     if (!inHome) return;
+    const now = Date.now();
+    if (now - lastPartnerHeartRecvMs < 2500) return; // spam kalpleri yoksay
+    lastPartnerHeartRecvMs = now;
     // Başka bir sayfadaysa veya gökyüzünde başka yere kaydıysa direkt ana ekrana, mumların önüne getir
     clearPageStack();
     core.homeEl?.getAnimations().forEach((a) => a.cancel());
@@ -513,6 +517,11 @@ const pairRealtime = new PairRealtime({
 });
 
 const NEW_WHITE_STAR_SINCE_MS = Date.parse('2026-12-09T00:00:00+03:00');
+const PURGE_TEST_START_ISO = '2026-12-09T00:00:00+03:00';
+const PURGE_TEST_END_ISO = '2026-12-09T01:42:00+03:00';
+const PURGE_TEST_START_MS = Date.parse(PURGE_TEST_START_ISO);
+const PURGE_TEST_END_MS = Date.parse(PURGE_TEST_END_ISO);
+let lastPartnerHeartRecvMs = 0;
 let syncingStar = false;
 
 function istanbulDayKey(ms: number): string {
@@ -535,7 +544,7 @@ async function leaveSyncedMomentStar(): Promise<void> {
   try {
     const srvNow = getServerNowMs();
     const dayKey = istanbulDayKey(srvNow);
-    const deterministicId = sessionToStarUuid(`sync-day-${dayKey}`);
+    const deterministicId = sessionToStarUuid(`sync-day-v2-${dayKey}`);
     if (state.stars.some((s) => s.id === deterministicId)) return;
 
     const target = freeSpot();
@@ -1041,10 +1050,19 @@ export function mapRecordToStar(rec: StarRecord, allRecords: StarRecord[], visib
 async function loadStarsFromBackend() {
   if (!isSupabaseConfigured) return;
   const dbMe = toDbWho(state.me);
-  const records = await fetchAllStars(dbMe);
+  void purgeStarsInRange(PURGE_TEST_START_ISO, PURGE_TEST_END_ISO);
+  const allRecords = await fetchAllStars(dbMe);
+  const records = allRecords.filter((r) => {
+    const ms = Date.parse(r.createdAt);
+    return !(Number.isFinite(ms) && ms >= PURGE_TEST_START_MS && ms < PURGE_TEST_END_MS);
+  });
   const mapped = records.map((r) => mapRecordToStar(r, records, false));
   const queued = await listQueuedStars(dbMe);
   for (const q of queued) {
+    if (q.queuedAt >= PURGE_TEST_START_MS && q.queuedAt < PURGE_TEST_END_MS) {
+      void removeQueuedStar(q.id);
+      continue;
+    }
     if (!mapped.some((s) => s.id === q.id)) {
       const kind: Kind = q.kind === 'photo' ? 'photo' : q.kind === 'voice' ? 'voice' : q.kind === 'draw' ? 'draw' : 'text';
       mapped.push({
