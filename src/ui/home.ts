@@ -1,5 +1,3 @@
-import { openReelsBox, REEL_ICON } from './reelsBox';
-import { reelsApi, countUnseenReels } from '../lib/reels';
 // Ana ekran: gökyüzü + lilyumla süslü sayaç + çentik bildirimleri + kumsalda palmiyeler ve ikimizin mumu + alt menü.
 import { h, $, toast, island } from './ui';
 import { seaState } from './beach';
@@ -39,7 +37,6 @@ export function buildHome(): HTMLElement {
     <nav class="dock glass" aria-label="Ana menü">
       <button type="button" class="icon-btn" data-arch aria-label="Yıldızlarımız">${I.archive(22)}<span class="badge hide"></span></button>
       <button type="button" class="btn btn-primary send" data-send>${state.me === 'beto' ? `<span class="rb">${raspberry(12)}</span>` : I.pen(17)}<span>Anı bırak</span></button>
-      <button type="button" class="icon-btn" data-reels aria-label="Reels kutumuz">${REEL_ICON(22)}<span class="reel-badge hide"></span></button>
       <button type="button" class="icon-btn" data-set aria-label="Ayarlar">${I.gear(22)}</button>
     </nav>
   </div>`);
@@ -49,10 +46,6 @@ export function buildHome(): HTMLElement {
   $('[data-arch]', el).addEventListener('click', () => core.openArchive());
   $('[data-count]', el).addEventListener('click', () => core.openArchive());
   $('[data-set]', el).addEventListener('click', () => core.openSettings());
-  const reelBadge = (n: number) => { const b = $('.reel-badge', el); b.textContent = String(n); b.classList.toggle('hide', !n); };
-  (core as any).openReels = () => openReelsBox(reelsApi, { me: state.me, partnerName: PEOPLE[state.partner].name, onUnseenChange: reelBadge });
-  $('[data-reels]', el).addEventListener('click', () => (core as any).openReels());
-  void countUnseenReels().then(reelBadge);
   $('.counter', el).addEventListener('click', () => core.openCountdown());
   $('[data-wx]', el).addEventListener('click', () => {
     const w = core.engine.weather;

@@ -1289,8 +1289,6 @@ async function enterHome(preloaded = false, fadeDelay = 150) {
   const bdayOn = startBirthday(fadeDelay);
   // HOTFIX-34: ara sıra "bir tatlılık görmek ister misiniz?"
   if (!bdayOn) setTimeout(() => maybeAskCute({ me: state.me, partnerName: PEOPLE[state.partner].name }), 3200 + fadeDelay);
-  // HOTFIX-35: reels bildirimine basınca kutu açılsın
-  if (new URLSearchParams(location.search).has('reels')) setTimeout(() => (core as any).openReels?.(), 1800 + fadeDelay);
 
   hint = new SwipeHint(home, PEOPLE[state.me].color); // yalnızca kullanıcı kaydırınca görünür
   prog();
