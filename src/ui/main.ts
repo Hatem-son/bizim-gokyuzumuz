@@ -58,6 +58,7 @@ import { moonPhotosApi, ayPhotoUrls } from '../lib/moonPhotos'; // HOTFIX-47/49
 import { openBirthday, birthdayHomeDecor, birthdayToday, bdaySeenKey } from './birthday'; // HOTFIX-50
 import { birthdayContent } from '../lib/birthdayContent'; // HOTFIX-50
 import { HeartSync } from './kalpKalbe'; // Aynı anda kalp senkronu → gökyüzüne ortak beyaz yıldız
+import { maybePlayKissShower } from './kissShower';
 import { I } from './icons';
 import { registerServiceWorker } from '../lib/pwa';
 import { isSupabaseConfigured, getSessionAndProfile, inferWhoFromEmail, signOutSupabase } from '../lib/supabase';
@@ -1317,8 +1318,20 @@ async function enterHome(preloaded = false, fadeDelay = 150) {
   markUnlocked(); // ana ekrana girildi = bu oturum açıldı
   // HOTFIX-50: 9 Ocak — doğum günü (sürpriz + gün boyu süs). O gün "tatlılık" sorusu çıkmaz.
   const bdayOn = startBirthday(fadeDelay);
+  // Beto'ya ara sıra (en az 3 saat ara + %45 olasılık) yazısız ekran öpücüğü sürprizi; çıkarsa tatlılık sorusunu ertele
+  let kissPlayed = false;
+  if (!bdayOn) {
+    setTimeout(() => {
+      if (!inHome) return;
+      kissPlayed = maybePlayKissShower({ host: app, isBeto: state.me === 'beto' });
+    }, 1100 + fadeDelay);
+  }
   // HOTFIX-34: ara sıra "bir tatlılık görmek ister misiniz?"
-  if (!bdayOn) setTimeout(() => maybeAskCute({ me: state.me, partnerName: PEOPLE[state.partner].name }), 3200 + fadeDelay);
+  if (!bdayOn) {
+    setTimeout(() => {
+      if (!kissPlayed) maybeAskCute({ me: state.me, partnerName: PEOPLE[state.partner].name });
+    }, 3200 + fadeDelay);
+  }
 
   hint = new SwipeHint(home, PEOPLE[state.me].color); // yalnızca kullanıcı kaydırınca görünür
   prog();
