@@ -201,11 +201,12 @@ export function drawUserStar(
   const a = clamp((o.unread ? 0.94 : 0.84) + 0.14 * unreadBreath * boost, 0.72, 1) * ext * exp;
   const sc = (1 + (o.unread ? 0.16 : 0.08) * unreadBreath * boost) * unreadBoost;
 
-  // Doygun renk: mavi (#6396ff) / pembe (#ff629a) / ela (#e5a84b)
-  const isPink = /ff8db5|ffadcc|f0457c/i.test(o.tint);
-  const baseHue = o.hazel ? '#e5a84b' : isPink ? '#ff629a' : '#6396ff';
-  const haloCol = mix('#ffffff', baseHue, 0.85);
-  const coreRingCol = mix('#ffffff', baseHue, 0.65);
+  // Doygun renk: beyaz (#ffffff) / mavi (#6396ff) / pembe (#ff629a) / ela (#e5a84b)
+  const isWhite = /^#?fff(fff)?$/i.test(o.tint);
+  const isPink = !isWhite && /ff8db5|ffadcc|f0457c/i.test(o.tint);
+  const baseHue = isWhite ? '#ffffff' : o.hazel ? '#e5a84b' : isPink ? '#ff629a' : '#6396ff';
+  const haloCol = isWhite ? '#ffffff' : mix('#ffffff', baseHue, 0.85);
+  const coreRingCol = isWhite ? '#f4f7ff' : mix('#ffffff', baseHue, 0.65);
 
   if (o.daylight > 0.25) {
     const d = o.daylight * exp;

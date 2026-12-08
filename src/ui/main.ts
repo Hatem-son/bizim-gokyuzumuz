@@ -493,9 +493,16 @@ const pairRealtime = new PairRealtime({
   },
   onPartnerHeart: () => {
     if (!inHome) return;
+    // Başka bir sayfadaysa veya gökyüzünde başka yere kaydıysa direkt ana ekrana, mumların önüne getir
+    clearPageStack();
+    core.homeEl?.getAnimations().forEach((a) => a.cancel());
+    app.querySelectorAll('.sheet,.backdrop,.cdpage,.mp-wrap,.bp-page').forEach((n) => n.remove());
+    const homeScroll = X0 - W / 2;
+    const moved = Math.abs(mod(core.scrollX - homeScroll + P / 2, P) - P / 2) > 24;
+    if (moved) core.scrollTo(homeScroll, 480);
     partnerOnline(true);
-    sendHeart(true);
-    toast(`${PEOPLE[state.partner].name} sana bir kalp gönderdi · sen de mumuna dokun, gökyüzüne yıldız bırakalım ✨`, I.heartFill(14), 3400);
+    setTimeout(() => sendHeart(true), moved ? 260 : 0);
+    toast(`${PEOPLE[state.partner].name} sana kalp gönderdi · mumuna dokun 💗`, I.heartFill(14), 3400);
     heartSync.partnerHeart();
   },
   onPartnerStarLike: (starId, kind) => {

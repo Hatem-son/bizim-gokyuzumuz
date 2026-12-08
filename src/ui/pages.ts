@@ -553,6 +553,7 @@ export function openArchive() {
       return;
     }
 
+    const NEW_WHITE_STAR_SINCE_MS = Date.parse('2026-12-09T00:00:00+03:00');
     let month = '';
     listEl.innerHTML = '';
     for (const s of items) {
@@ -561,30 +562,36 @@ export function openArchive() {
         month = m;
         listEl.appendChild(h(`<div class="eyebrow group-title">${m}</div>`));
       }
-      const locked = Boolean(s.unlockAt && s.unlockAt > now);
+      const isSyncedWhite = s.createdAt >= NEW_WHITE_STAR_SINCE_MS;
+      const locked = !isSyncedWhite && Boolean(s.unlockAt && s.unlockAt > now);
       const incoming = s.from !== state.me;
-      const t1 = locked
-        ? `${fmtUntil(s.unlockAt!)} sonra açılacak`
-        : s.collab
-          ? 'Beraber çizdiniz'
-          : !incoming
-            ? `${PEOPLE[state.partner].to} bıraktın`
-            : !s.opened
-              ? 'Açılmamış yıldız'
-              : s.kind === 'text'
-                ? s.text || 'Bir mektup'
-              : s.kind === 'photo'
-                ? s.caption || 'Bir fotoğraf'
-                : s.kind === 'voice'
-                  ? 'Bir ses kaydı'
-                  : 'Bir çizim';
+      const t1 = isSyncedWhite
+        ? 'Aynı anda düşündüğünüz yıldız'
+        : locked
+          ? `${fmtUntil(s.unlockAt!)} sonra açılacak`
+          : s.collab
+            ? 'Beraber çizdiniz'
+            : !incoming
+              ? `${PEOPLE[state.partner].to} bıraktın`
+              : !s.opened
+                ? 'Açılmamış yıldız'
+                : s.kind === 'text'
+                  ? s.text || 'Bir mektup'
+                : s.kind === 'photo'
+                  ? s.caption || 'Bir fotoğraf'
+                  : s.kind === 'voice'
+                    ? 'Bir ses kaydı'
+                    : 'Bir çizim';
       const kIcon = locked ? I.lock(11) : { text: I.text(11), photo: I.camera(11), voice: I.mic(11), draw: I.pen(11) }[s.kind];
+      const subText = isSyncedWhite
+        ? fmtDate(s.createdAt)
+        : `${incoming ? PEOPLE[s.from].from : 'Senden'} · ${fmtDate(s.createdAt)}`;
       const row = h(`<button type="button" class="arch-row press">
-        <span class="ic" style="color:${PEOPLE[s.from].color}">${I.starFill(18)}<span class="k">${kIcon}</span></span>
-        <span class="tx"><div class="t1">${esc(t1)}</div><div class="t2 small">${incoming ? PEOPLE[s.from].from : 'Senden'} · ${fmtDate(s.createdAt)}</div></span>
-        ${incoming && !s.opened && !locked ? '<span class="new" aria-label="Yeni"></span>' : ''}</button>`);
+        <span class="ic" style="color:${isSyncedWhite ? '#ffffff' : PEOPLE[s.from].color}">${I.starFill(18)}${isSyncedWhite ? '' : `<span class="k">${kIcon}</span>`}</span>
+        <span class="tx"><div class="t1">${esc(t1)}</div><div class="t2 small">${subText}</div></span>
+        ${!isSyncedWhite && incoming && !s.opened && !locked ? '<span class="new" aria-label="Yeni"></span>' : ''}</button>`);
 
-      if (incoming && s.opened && !locked && s.kind === 'text' && s.text === undefined && s.raw) {
+      if (!isSyncedWhite && incoming && s.opened && !locked && s.kind === 'text' && s.text === undefined && s.raw) {
         void decryptStarPayload(s.raw, toDbWho(state.me))
           .then((pl) => {
             if (pl.subkind === 'draw' || pl.mime === 'application/gzip') {
@@ -602,6 +609,10 @@ export function openArchive() {
       }
 
       row.addEventListener('click', () => {
+        if (isSyncedWhite) {
+          void popPage(core.homeEl).then(() => core.scrollToStar(s, 650));
+          return;
+        }
         void openStar(s, () => {
           renderStats();
           list();
