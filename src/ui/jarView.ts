@@ -317,7 +317,7 @@ function nightFirefliesHTML(count = 16): string {
   return `<div class="night-fireflies" aria-hidden="true">${flies.join('')}</div>`;
 }
 
-export function openDiaryJar(focus?: { owner: 'hamham' | 'beto'; index: number }): void {
+export function openDiaryJar(focus?: { owner: 'hamham' | 'beto'; index: number }, autoWrite = false): void {
   const isBeto = state.me === 'beto';
   const pa = PEOPLE[state.partner];
   let tab: 'mine' | 'partner' = 'mine';
@@ -1393,4 +1393,7 @@ export function openDiaryJar(focus?: { owner: 'hamham' | 'beto'; index: number }
   });
   writeBtn.addEventListener('click', () => openAtelierPicker());
   void reload();
+  if (autoWrite && !focus) {
+    setTimeout(() => openAtelierPicker(), 120);
+  }
 }

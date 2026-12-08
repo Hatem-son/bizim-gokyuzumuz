@@ -39,14 +39,14 @@ export function buildHome(): HTMLElement {
     <nav class="dock glass" aria-label="Ana menü">
       <button type="button" class="icon-btn" data-arch aria-label="Yıldızlarımız">${I.archive(22)}<span class="badge hide"></span></button>
       <button type="button" class="icon-btn" data-jar aria-label="Anı şişemiz">${I.jar(22)}</button>
-      <button type="button" class="btn btn-primary send" data-send>${state.me === 'beto' ? `<span class="rb">${raspberry(12)}</span>` : I.star(18)}<span>Yıldız bırak</span></button>
+      <button type="button" class="btn btn-primary send" data-send>${state.me === 'beto' ? `<span class="rb">${raspberry(12)}</span>` : I.pen(17)}<span>Anı bırak</span></button>
       <button type="button" class="icon-btn" data-reels aria-label="Reels kutumuz">${REEL_ICON(22)}<span class="reel-badge hide"></span></button>
       <button type="button" class="icon-btn" data-set aria-label="Ayarlar">${I.gear(22)}</button>
     </nav>
   </div>`);
   core.homeEl = el;
 
-  $('[data-send]', el).addEventListener('click', () => core.openCompose());
+  $('[data-send]', el).addEventListener('click', () => core.openJarWrite());
   $('[data-arch]', el).addEventListener('click', () => core.openArchive());
   $('[data-jar]', el).addEventListener('click', () => core.openJar());
   $('[data-count]', el).addEventListener('click', () => core.openArchive());

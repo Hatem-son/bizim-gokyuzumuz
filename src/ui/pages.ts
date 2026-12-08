@@ -550,7 +550,7 @@ export function openArchive() {
       .sort((a, b) => b.createdAt - a.createdAt);
 
     if (!items.length) {
-      listEl.innerHTML = `<div class="empty"><div style="color:var(--text-3);display:inline-block">${I.star(34)}</div><div class="h2" style="margin-top:12px">Burada henüz yıldız yok</div><p class="body">${filter === 3 ? 'Zamanlı bir yıldız bırakınca burada görünür.' : 'İlk yıldızı sen bırak.'}</p></div>`;
+      listEl.innerHTML = `<div class="empty"><div style="color:var(--text-3);display:inline-block">${I.star(34)}</div><div class="h2" style="margin-top:12px">Burada henüz yıldız yok</div><p class="body">${filter === 3 ? 'Zamanlı bir yıldız olunca burada görünür.' : 'İkiniz aynı anda mumlarınıza dokununca gökyüzüne yıldız doğar.'}</p></div>`;
       return;
     }
 

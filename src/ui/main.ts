@@ -46,6 +46,7 @@ const lazyJar = () => import('./jarView');
 const openStar = (st: Star) => lazyPages().then((m) => m.openStar(st));
 const openArchive = () => void lazyPages().then((m) => m.openArchive());
 const openJar = () => void lazyJar().then((m) => m.openDiaryJar());
+const openJarWrite = () => void lazyJar().then((m) => m.openDiaryJar(undefined, true));
 const openBottle = (t: { owner: 'hamham' | 'beto'; index: number }) => void lazyJar().then((m) => m.openDiaryJar(t));
 const openSettings = () => void lazyPages().then((m) => m.openSettings());
 const openCountdown = () => void lazyPages().then((m) => m.openCountdown());
@@ -56,7 +57,7 @@ import { openMoon, MOON_NIGHT_MAX_DAYLIGHT } from './moonPop'; // HOTFIX-47
 import { moonPhotosApi, ayPhotoUrls } from '../lib/moonPhotos'; // HOTFIX-47/49
 import { openBirthday, birthdayHomeDecor, birthdayToday, bdaySeenKey } from './birthday'; // HOTFIX-50
 import { birthdayContent } from '../lib/birthdayContent'; // HOTFIX-50
-import { openKalpKalbe, HeartSync, kalpKalbeOpen, type KKPacket } from './kalpKalbe'; // HOTFIX-51
+import { HeartSync } from './kalpKalbe'; // Aynı anda kalp senkronu → gökyüzüne ortak beyaz yıldız
 import { I } from './icons';
 import { registerServiceWorker } from '../lib/pwa';
 import { isSupabaseConfigured, getSessionAndProfile, inferWhoFromEmail, signOutSupabase } from '../lib/supabase';
@@ -493,8 +494,8 @@ const pairRealtime = new PairRealtime({
     if (!inHome) return;
     partnerOnline(true);
     sendHeart(true);
-    toast(`${PEOPLE[state.partner].name} sana bir kalp gönderdi · sen de mumuna dokun, kalp kalbe açılsın 💞`, I.heartFill(14), 3400);
-    heartSync.partnerHeart(); // HOTFIX-51
+    toast(`${PEOPLE[state.partner].name} sana bir kalp gönderdi · sen de mumuna dokun, gökyüzüne yıldız bırakalım ✨`, I.heartFill(14), 3400);
+    heartSync.partnerHeart();
   },
   onPartnerStarLike: (starId, kind) => {
     if (!inHome) return;
@@ -502,19 +503,87 @@ const pairRealtime = new PairRealtime({
     showStarLikedBanner(starId, kind);
   },
 });
-// ---------- HOTFIX-51: Kalp kalbe — ikiniz de ~12 sn içinde kalp atarsanız canlı ortak defter açılır ----------
+
+const NEW_WHITE_STAR_SINCE_MS = Date.parse('2026-12-09T00:00:00+03:00');
+let syncingStar = false;
+
+/** İkiniz 12 sn içinde mumlarınıza dokunduğunuzda gökyüzüne tek bir ortak beyaz yıldız bırakır. */
+async function leaveSyncedMomentStar(): Promise<void> {
+  if (!inHome || syncingStar) return;
+  syncingStar = true;
+  try {
+    const srvNow = getServerNowMs();
+    const bucket = Math.floor(srvNow / 30_000);
+    const deterministicId = sessionToStarUuid(`sync-moment-${bucket}`);
+    if (state.stars.some((s) => s.id === deterministicId)) return;
+
+    const target = freeSpot();
+    const P = Math.max(1, geom.panoW);
+    const starX = mod(target.x + core.scrollX, P);
+    const starY = target.y;
+    const xPct = Math.max(0.05, Math.min(99.95, (starX / P) * 100));
+    const yPct = Math.max(2, Math.min(96, ((starY - 70) / Math.max(1, HORIZON - 130)) * 100));
+    const text = 'Aynı anda aynı gökyüzünün altında buluştuk 🤍';
+
+    const env = await prepareEncryptedStar({
+      id: deterministicId,
+      from: toDbWho(state.me),
+      kind: 'note',
+      data: { text, subkind: 'text' },
+      pos: { x: xPct, y: yPct },
+      once: false,
+      unlockAt: null,
+    });
+
+    let record: StarRecord | null = null;
+    try {
+      record = await uploadPreparedStar(env);
+    } catch (err) {
+      if (err instanceof OfflineNetworkError || isOfflineLikeError(err)) {
+        await enqueueEncryptedStar(env);
+        core.onOutboxChange();
+      } else {
+        throw err;
+      }
+    }
+
+    const createdAt = record ? Date.parse(record.createdAt) : Date.now();
+    if (!state.stars.some((s) => s.id === env.id)) {
+      state.stars.push({
+        id: env.id,
+        from: state.me,
+        kind: 'text',
+        text,
+        createdAt,
+        opened: false,
+        x: starX,
+        y: starY,
+        visible: true,
+        arrivedAt: performance.now(),
+        raw: record ?? undefined,
+      });
+    }
+    fx.land(target, { now: performance.now(), tint: '#ffffff' });
+    engine.busy(2400);
+    core.refreshHome();
+    island({
+      avatar: I.starFill(18),
+      color: '#ffffff',
+      title: 'Gökyüzüne yeni bir yıldız doğdu ✨',
+      sub: 'Aynı anda buluştunuz 🤍',
+      ms: 3600,
+    });
+  } catch {
+    toast('Yıldız bırakılamadı, tekrar dene', I.info(14), 2600);
+  } finally {
+    syncingStar = false;
+  }
+}
+
+// İkiniz ~12 sn içinde mumlarınıza dokunursanız gökyüzüne ortak beyaz yıldız bırakılır (Kalp kalbe kaldırıldı)
 const heartSync = new HeartSync(() => {
-  if (!inHome || kalpKalbeOpen()) return;
-  openKalpKalbe({
-    host: app,
-    me: state.me,
-    myName: PEOPLE[state.me].name,
-    partnerName: PEOPLE[state.partner].name,
-    api: {
-      send: (p: KKPacket) => void pairRealtime.sendDiaryPacket(p as any),
-      on: (cb) => pairRealtime.onDiaryPacket((d: any) => { if (d && typeof d.t === 'string' && d.t.startsWith('kk_')) cb(d as KKPacket); }),
-    },
-  });
+  if (!inHome) return;
+  void leaveSyncedMomentStar();
 });
 pairRealtime.onCollabFin = (strokes, sid, collab) => landDrawing(strokes, sid, collab);
 pairRealtime.onDrawPacket((pkt) => {
@@ -605,6 +674,7 @@ Object.assign(core, {
   openCompose,
   openArchive,
   openJar,
+  openJarWrite,
   openBottle,
   openSettings,
   openCountdown,
@@ -806,8 +876,9 @@ engine.add((now, dt, s) => {
       const ext = clamp(altDeg / 14) * 0.72 + 0.28;
       const unread = t.from === state.partner && !t.opened && !(t.unlockAt && t.unlockAt > srvNow);
       if (unread) hasUnreadVisible = true;
+      const isWhiteNew = !t.opened || t.createdAt >= NEW_WHITE_STAR_SINCE_MS;
       drawUserStar(starsCtx, pos.x, pos.y, t.id, now, {
-        tint: PEOPLE[t.from].color,
+        tint: isWhiteNew ? '#ffffff' : PEOPLE[t.from].color,
         daylight: s.daylight,
         arrivedAt: t.arrivedAt,
         unread,
