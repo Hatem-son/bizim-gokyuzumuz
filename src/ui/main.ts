@@ -34,7 +34,7 @@ import {
   showStarLikedBanner,
   sendHeart,
   partnerOnline, dropLanterns } from './home';
-import { triggerStarLikePush } from '../lib/push';
+import { triggerStarLikePush, unsubscribeAllPush } from '../lib/push';
 import { fetchDiaryJar, type DiaryEntryMeta } from '../lib/diary';
 import { openCompose, freeSpot, recordDailyStarSent } from './compose';
 import { openBoard, openWatch, renderDrawing, Stroke, DrawLivePacket } from './draw';
@@ -82,6 +82,7 @@ import { isStarHazel } from '../lib/hazel';
 import type { StarRecord } from '../types';
 
 void registerServiceWorker();
+void unsubscribeAllPush();
 
 const app = document.getElementById('app')!;
 

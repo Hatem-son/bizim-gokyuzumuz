@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gk-v88';
+const CACHE_NAME = 'gk-v89';
 const SHELL_URLS = [
   '/manifest.webmanifest',
   '/icons/apple-touch-icon.png',
@@ -73,51 +73,11 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let payload = {
-    title: 'Bir yıldızın var',
-    body: '',
-    url: '/',
-    starId: '',
-  };
-  try {
-    if (event.data) {
-      const parsed = event.data.json();
-      payload = { ...payload, ...parsed };
-    }
-  } catch {
-    // Ignore parse error
+  // Bildirimler tamamen kapalı — gelen push olayları sessizce yoksayılır
+  const work = [];
+  if (typeof self.navigator !== 'undefined' && typeof self.navigator.clearAppBadge === 'function') {
+    work.push(Promise.resolve(self.navigator.clearAppBadge()).catch(() => undefined));
   }
-
-  const targetUrl =
-    payload.starId && (!payload.url || payload.url === '/')
-      ? `/?star=${encodeURIComponent(payload.starId)}`
-      : payload.url || '/';
-
-  const title = payload.title || 'Bir yıldızın var';
-  const body = payload.body || '';
-  const isReel = targetUrl.includes('reels=1') || /reels/i.test(title);
-  const isLike = /beğendi|kalp/i.test(title);
-  const tag = isReel
-    ? 'bizim-gokyuzumuz-reel'
-    : isLike
-      ? 'bizim-gokyuzumuz-like'
-      : 'bizim-gokyuzumuz-star';
-
-  const work = [
-    self.registration.showNotification(title, {
-      body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-      tag,
-      renotify: true,
-      data: { url: targetUrl, starId: payload.starId || '' },
-    }),
-  ];
-
-  if (typeof self.navigator !== 'undefined' && typeof self.navigator.setAppBadge === 'function') {
-    work.push(Promise.resolve(self.navigator.setAppBadge()).catch(() => undefined));
-  }
-
   event.waitUntil(Promise.all(work));
 });
 

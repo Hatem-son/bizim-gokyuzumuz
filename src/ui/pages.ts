@@ -502,7 +502,6 @@ import { lilyBloom } from './lily';
 import { APP_VERSION } from '../config';
 import { openDiagnostics } from './diagnostics';
 import { askGeo, searchCity, chooseCity, CLEAR } from '../gokyuzu/weather';
-import { subscribePushNotifications } from '../lib/push';
 import { enrollBiometric, hasBiometric } from '../lib/lock';
 
 /* ===================== arşiv ===================== */
@@ -626,9 +625,8 @@ export function openSettings() {
     <div class="page-head"><button type="button" class="icon-btn" data-back aria-label="Geri">${I.back()}</button></div>
     <div class="page-body" data-scroll>
       <div class="title" style="font-size:38px;margin:2px 4px 6px">Ayarlar</div>
-      <div class="eyebrow group-title">Bildirimler ve giriş</div>
+      <div class="eyebrow group-title">Giriş</div>
       <div class="group">
-        <button type="button" class="set-row" data-notify><span class="si">${I.bell(17)}</span><span class="st">Yıldız düşünce haber ver</span>${tg(S.notify)}</button>
         <button type="button" class="set-row" data-faceid><span class="si">${I.face(17)}</span><span class="st">Face ID ile aç</span>${tg(S.faceId)}</button>
       </div>
       <div class="eyebrow group-title">Gökyüzü</div>
@@ -653,25 +651,6 @@ export function openSettings() {
     t.classList.toggle('on', val);
     t.setAttribute('aria-checked', String(val));
   };
-
-  $('[data-notify]', page).addEventListener('click', async (e) => {
-    const btn = e.currentTarget as HTMLElement;
-    if (!S.notify) {
-      const res = await subscribePushNotifications();
-      if (res.ok) {
-        S.notify = true;
-        saveSettings();
-        syncToggle(btn, true);
-        toast('Bildirimler açıldı', I.bell(14));
-      } else {
-        toast(res.error, I.info(14), 3400);
-      }
-    } else {
-      S.notify = false;
-      saveSettings();
-      syncToggle(btn, false);
-    }
-  });
 
   $('[data-faceid]', page).addEventListener('click', async (e) => {
     const btn = e.currentTarget as HTMLElement;
